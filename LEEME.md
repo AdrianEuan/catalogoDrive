@@ -76,6 +76,16 @@ Abre <http://localhost:8080> en Chrome o Edge. (En Android esta opción no aplic
   de aplicaciones y abrirá en su propia ventana.
 - **Android (Chrome):** abre la dirección, menú ⋮ → **Instalar app** (o *Agregar a pantalla principal*).
 
+### ¿Qué pasa si la página publicada falla o se borra?
+La app instalada guarda una copia completa de sí misma en el dispositivo y **siempre abre con esa copia**.
+Si la página publicada (GitHub Pages) está caída, da error o fue borrada, la app sigue abriendo y funcionando
+con Google Drive. Cuando la página está disponible, la app descarga en segundo plano la versión nueva y la usa
+**la siguiente vez que se abra**.
+
+Aun así, el navegador podría borrar esa copia en casos raros (por ejemplo, si se borran los datos del navegador
+o se desinstala la app), así que lo recomendable es **mantener la página publicada**. Tus imágenes y descripciones
+nunca dependen de ella: viven en tu Google Drive.
+
 ---
 
 ## 4. Uso

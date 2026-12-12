@@ -58,6 +58,8 @@ function registerSW() {
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  // Pide al navegador que no borre la copia guardada de la app cuando falte espacio
+  navigator.storage?.persist?.().catch(() => {});
 }
 
 async function start() {

@@ -1,6 +1,13 @@
-// Service worker: permite instalar la app y abrirla sin conexión (la interfaz).
-// Las imágenes y los datos siempre se piden a Google en vivo.
-const CACHE = 'catalogo-v1';
+// Service worker: permite instalar la app y abrirla aunque la página publicada falle.
+//
+// Estrategia: "copia guardada primero, actualizar en segundo plano".
+//  - La app siempre abre al instante con la copia guardada en el dispositivo.
+//  - Al mismo tiempo pide la versión publicada; si llega bien (200), la guarda
+//    para la próxima vez que se abra la app.
+//  - Si la página publicada no responde o da error (404, 500…), se ignora y la
+//    copia guardada sigue intacta.
+// Las imágenes y los datos siempre se piden a Google en vivo (no pasan por aquí).
+const CACHE = 'catalogo-v2';
 const SHELL = [
   './',
   'index.html',
@@ -15,33 +22,59 @@ const SHELL = [
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('catalogo-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
 
-// Primero la red (para recibir actualizaciones); si no hay conexión, la copia guardada.
+// Pide la versión publicada y solo la guarda si llegó completa y correcta.
+async function refresh(req, cacheKey) {
+  try {
+    const res = await fetch(req, { cache: 'no-store' });
+    if (res.ok && res.type === 'basic') {
+      const c = await caches.open(CACHE);
+      await c.put(cacheKey, res.clone());
+    }
+    return res;
+  } catch {
+    return null; // sin conexión o página caída
+  }
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin) return;
+
+  // Abrir la app (navegación): siempre la página principal guardada
+  const isNav = req.mode === 'navigate';
+  const key = isNav ? new URL('index.html', self.registration.scope).href : req;
+
   e.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-        }
-        return res;
-      })
-      .catch(() => caches.match(req, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))
+    (async () => {
+      const cached = await caches.match(key, { ignoreSearch: true });
+      const fresh = refresh(isNav ? key : req, key);
+      if (cached) {
+        e.waitUntil(fresh); // actualiza para la próxima vez, sin hacer esperar
+        return cached;
+      }
+      const res = await fresh;
+      return res || new Response('Sin conexión', { status: 503, headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    })()
   );
 });
