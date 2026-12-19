@@ -7,7 +7,7 @@
 //  - Si la página publicada no responde o da error (404, 500…), se ignora y la
 //    copia guardada sigue intacta.
 // Las imágenes y los datos siempre se piden a Google en vivo (no pasan por aquí).
-const CACHE = 'catalogo-v6';
+const CACHE = 'catalogo-v7';
 const SHELL = [
   './',
   'index.html',

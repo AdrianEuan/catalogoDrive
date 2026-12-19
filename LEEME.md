@@ -41,9 +41,11 @@ Funciona en **Windows, Linux y Android** (y también en Mac/iPhone).
 > y está en modo prueba: pulsa **Continuar**.
 
 **Permisos que pide la app**
-- *Ver archivos de Google Drive* (`drive.readonly`): para listar y mostrar las imágenes de la carpeta.
-- *Archivos creados con esta app* (`drive.file`): para crear y editar la hoja de datos y subir imágenes nuevas.
-  La app **no puede modificar ni borrar** tus otros archivos.
+- *Ver, editar, crear y borrar archivos de Google Drive* (`drive`): para mostrar las imágenes de la carpeta,
+  subir nuevas, crear y editar la hoja de datos y **mandar a la papelera** las imágenes que borres desde la app.
+  En la práctica la app solo toca la carpeta elegida y su hoja de datos. Lo que se borra queda 30 días en la
+  papelera de Drive y se puede recuperar; su fila en la hoja se conserva, así que al recuperarla vuelve con su información.
+- Si la app se actualizó y pide iniciar sesión otra vez, es porque cambió este permiso: acepta de nuevo.
 
 ---
 

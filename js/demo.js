@@ -142,6 +142,12 @@ export class DemoBackend {
     this.persist();
     return { ...img, link: null };
   }
+  async remove(img) {
+    this.data.images = this.data.images.filter((x) => x.id !== img.id);
+    delete this.data.uploads[img.id];
+    delete this.data.records[img.id];
+    this.persist();
+  }
   async saveRecord(rec) {
     const clean = { ...rec };
     delete clean._row;

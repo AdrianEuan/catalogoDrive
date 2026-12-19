@@ -705,9 +705,9 @@ function renderEditor() {
         <header class="ed-head">
           <div>
             <p class="kicker">Ficha · ${esc(img.name)}</p>
-            <h2 class="${r.leyenda ? '' : 'untitled'}">${esc(r.leyenda || 'Sin título')}</h2>
+            <h2 id="ed-title" class="${r.leyenda ? '' : 'untitled'}">${esc(r.leyenda || 'Sin título')}</h2>
             <p class="ed-price ${fmtMoney(r.precio) ? '' : 'none'}" id="ed-price">${esc(fmtMoney(r.precio) || 'Sin precio')}</p>
-            ${r.actualizado ? `<p class="kicker">Actualizado ${esc(r.actualizado)}</p>` : ''}
+            <p class="kicker" id="ed-upd" ${r.actualizado ? '' : 'hidden'}>Actualizado ${esc(r.actualizado || '')}</p>
           </div>
           <button type="button" class="icon-btn" id="ed-close" title="Cerrar">${ICON.x}</button>
         </header>
@@ -716,7 +716,10 @@ function renderEditor() {
           <datalist id="dl-cat">${ctx.cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
         </div>
         <footer class="ed-foot">
-          ${link ? `<a class="btn ghost" href="${esc(link)}" target="_blank" rel="noopener">${ICON.ext}<span>Ver en Drive</span></a>` : '<span></span>'}
+          <div class="row gap">
+            <button type="button" class="btn ghost danger" id="ed-del" title="Borrar imagen">${ICON.trash}<span>Borrar</span></button>
+            ${link ? `<a class="btn ghost" href="${esc(link)}" target="_blank" rel="noopener" title="Ver en Drive">${ICON.ext}<span>Ver en Drive</span></a>` : ''}
+          </div>
           <div class="row gap">
             <button type="submit" class="btn" id="ed-save">Guardar</button>
             <button type="button" class="btn primary" id="ed-save-next" ${i === list.length - 1 ? 'disabled' : ''}>Guardar y siguiente</button>
@@ -763,6 +766,7 @@ function renderEditor() {
   $('#ed-prev').onclick = () => go(-1, false);
   $('#ed-next').onclick = () => go(1, false);
   $('#ed-close').onclick = closeEditor;
+  $('#ed-del').onclick = () => deleteImage(img);
   $('#ed-save-next').onclick = () => go(1, true);
   form.onsubmit = async (e) => {
     e.preventDefault();
@@ -812,6 +816,7 @@ async function saveEditor() {
     const saved = await S.backend.saveRecord(rec, allFields().map((f) => f.key));
     S.records.set(img.id, saved);
     S.editor.dirty = false;
+    refreshAfterSave(saved);
     toast('Información guardada', 'ok', 1800);
     return true;
   } catch (e) {
@@ -824,6 +829,58 @@ async function saveEditor() {
       $('#ed-save-next').disabled = S.editor && S.editor.i === S.editor.list.length - 1;
     }
   }
+}
+
+// Al guardar, la ficha abierta y el catálogo de atrás muestran lo nuevo sin recargar
+function refreshAfterSave(r) {
+  const t = $('#ed-title');
+  if (t) {
+    t.textContent = r.leyenda || 'Sin título';
+    t.classList.toggle('untitled', !r.leyenda);
+  }
+  const u = $('#ed-upd');
+  if (u) {
+    u.textContent = `Actualizado ${r.actualizado || ''}`;
+    u.hidden = !r.actualizado;
+  }
+  renderFilters();
+  renderGrid();
+}
+
+// ---------- Borrar imagen ----------
+async function deleteImage(img) {
+  const where = S.backend.kind === 'drive'
+    ? 'Se moverá a la papelera de Google Drive; desde ahí puedes recuperarla durante 30 días.'
+    : 'Se quitará del demo.';
+  if (!confirm(`¿Borrar la imagen "${img.name}"?\n\n${where}`)) return;
+  const btn = $('#ed-del');
+  if (btn) btn.disabled = true;
+  try {
+    await S.backend.remove(img);
+  } catch (e) {
+    if (btn) btn.disabled = false;
+    const perm = e.status === 403 || e.status === 404;
+    toast(perm ? 'Google no dio permiso para borrar esta imagen. Cierra sesión en Ajustes y vuelve a entrar aceptando todos los permisos.' : `No se pudo borrar: ${e.message}`, 'error', 8000);
+    return;
+  }
+  // Quitarla de todas las listas (sin repetir si dos listas son la misma)
+  for (const arr of new Set([S.images, S.list, S.editor?.list].filter(Boolean))) {
+    const k = arr.indexOf(img);
+    if (k >= 0) arr.splice(k, 1);
+  }
+  if (S.backend.kind === 'demo') S.records.delete(img.id);
+  toast('Imagen borrada', 'ok', 2200);
+  if (S.editor) {
+    S.editor.dirty = false;
+    if (!S.editor.list.length) {
+      closeEditor();
+      return;
+    }
+    S.editor.i = Math.min(S.editor.i, S.editor.list.length - 1);
+    renderEditor();
+  }
+  renderFilters();
+  renderGrid();
 }
 
 // ---------- Visor a pantalla completa ----------

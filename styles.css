@@ -144,7 +144,8 @@ input[type="number"] { font-family: var(--mono); }
 }
 .icon-btn:hover { border-color: var(--rule-strong); }
 .icon-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.icon-btn.danger { color: var(--danger); }
+.icon-btn.danger, .btn.ghost.danger { color: var(--danger); }
+.btn.ghost.danger:hover { border-color: var(--danger); }
 .icon-btn.spin .ic { animation: spin 0.8s linear infinite; }
 
 .field { display: grid; gap: 0.35rem; }

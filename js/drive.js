@@ -9,9 +9,9 @@ const FOLDER_MIME = 'application/vnd.google-apps.folder';
 const SHEET_MIME = 'application/vnd.google-apps.spreadsheet';
 export const SHEET_NAME = 'Catálogo - datos (no borrar)';
 
-// drive.readonly: ver las imágenes de la carpeta elegida.
-// drive.file: crear/editar la hoja de datos y subir imágenes nuevas (solo archivos creados por la app).
-export const SCOPES = 'https://www.googleapis.com/auth/drive.readonly https://www.googleapis.com/auth/drive.file';
+// drive: ver las imágenes de la carpeta, subir nuevas, mandar a la papelera las que se borren
+// y crear/editar la hoja de datos.
+export const SCOPES = 'https://www.googleapis.com/auth/drive';
 
 const TOKEN_KEY = 'catalogo.token';
 
@@ -31,7 +31,8 @@ export class GoogleAuth {
   constructor(clientId) {
     this.clientId = clientId;
     const t = load(TOKEN_KEY, null);
-    if (t && t.clientId === clientId) {
+    // Si cambiaron los permisos que pide la app, el token guardado ya no sirve
+    if (t && t.clientId === clientId && t.scope === SCOPES) {
       this.token = t.token;
       this.exp = t.exp;
     }
@@ -54,7 +55,7 @@ export class GoogleAuth {
           }
           this.token = r.access_token;
           this.exp = Date.now() + Number(r.expires_in || 3600) * 1000;
-          save(TOKEN_KEY, { clientId: this.clientId, token: this.token, exp: this.exp });
+          save(TOKEN_KEY, { clientId: this.clientId, scope: SCOPES, token: this.token, exp: this.exp });
           resolve(this.token);
         },
         error_callback: (e) =>
@@ -218,6 +219,18 @@ export class DriveBackend {
       link: f.webViewLink,
       localUrl: URL.createObjectURL(file),
     };
+  }
+
+  // Manda la imagen a la papelera de Drive (se puede recuperar durante 30 días).
+  // Su fila en la hoja se conserva: si la recuperas, vuelve con su información.
+  async remove(img) {
+    await this.api(`${DRIVE}/files/${img.id}?supportsAllDrives=true&fields=id`, {
+      method: 'PATCH',
+      json: { trashed: true },
+    });
+    const url = this.blobs.get(img.id);
+    if (url) URL.revokeObjectURL(url);
+    this.blobs.delete(img.id);
   }
 
   // ---------- Hoja de datos ----------
