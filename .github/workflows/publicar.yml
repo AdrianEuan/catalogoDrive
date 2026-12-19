@@ -1,0 +1,50 @@
+# Publica la app en GitHub Pages.
+# El Client ID de Google se toma de la variable del repositorio CATALOGO_CLIENT_ID
+# (Settings → Secrets and variables → Actions → pestaña Variables) y se escribe en config.js
+# solo en la copia publicada; el config.js del repositorio se queda vacío.
+name: Publicar app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # botón "Run workflow" para republicar después de cambiar la variable
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Escribir config.js con el Client ID
+        env:
+          CLIENT_ID: ${{ vars.CATALOGO_CLIENT_ID }}
+        run: |
+          if [ -z "$CLIENT_ID" ]; then
+            echo "::warning::La variable CATALOGO_CLIENT_ID está vacía: la app pedirá el Client ID al iniciar."
+          fi
+          node -e "require('fs').writeFileSync('config.js', 'window.CATALOGO_CONFIG = ' + JSON.stringify({ clientId: (process.env.CLIENT_ID || '').trim() }) + ';\n')"
+          cat config.js
+
+      - name: Preparar archivos
+        run: |
+          mkdir -p _site
+          cp -r index.html styles.css config.js sw.js manifest.webmanifest js icons _site/
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

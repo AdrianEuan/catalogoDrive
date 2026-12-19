@@ -1,6 +1,11 @@
-// Configuración opcional.
-// Si pones aquí tu Client ID de Google, la app ya no lo pedirá en la pantalla de inicio.
-// No es un secreto: es un identificador público de tu app.
+// Configuración de la app.
+//
+// NO pongas aquí el Client ID de Google. Al publicar, GitHub lo toma de la variable
+// del repositorio CATALOGO_CLIENT_ID (Settings → Secrets and variables → Actions →
+// Variables) y lo escribe en este archivo solo en la copia publicada.
+//
+// Si abres la app en tu computadora (http://localhost:8080) y este valor está vacío,
+// la app te pedirá el Client ID en la pantalla de inicio.
 window.CATALOGO_CONFIG = {
-  clientId: '', // ej. '1234567890-abc123.apps.googleusercontent.com'
+  clientId: '',
 };

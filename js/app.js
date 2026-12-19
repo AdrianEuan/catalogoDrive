@@ -51,7 +51,9 @@ function emptyFilters() {
 const allFields = () => [...BASE_FIELDS, ...S.custom];
 const recOf = (img) => S.records.get(img.id) || {};
 const hasInfo = (r) => allFields().some((f) => String(r[f.key] ?? '').trim() !== '');
-const configClientId = () => settings.clientId || window.CATALOGO_CONFIG?.clientId || '';
+// El Client ID publicado (variable de GitHub) tiene prioridad; si no hay, el que se pegó a mano
+const fixedClientId = () => (window.CATALOGO_CONFIG?.clientId || '').trim();
+const configClientId = () => fixedClientId() || settings.clientId || '';
 
 // ---------- Inicio ----------
 function registerSW() {
@@ -103,17 +105,18 @@ function resetSetup() {
 
 function renderWelcome() {
   const cid = configClientId();
+  const fixed = !!fixedClientId(); // ya viene configurado: no mostramos el campo técnico
   screen(`
     <div class="hero-ic">${ICON.logo}</div>
     <h1>Catálogo de imágenes</h1>
     <p class="lead">Organiza las imágenes de una carpeta de Google Drive: captura su información, búscalas y fíltralas por categoría.</p>
 
-    <label class="field">
+    <label class="field" ${fixed ? 'hidden' : ''}>
       <span>Client ID de Google</span>
       <input id="cid" type="text" placeholder="123456-abc.apps.googleusercontent.com" value="${esc(cid)}" autocomplete="off" spellcheck="false">
     </label>
     <button class="btn primary block" id="signin">Iniciar sesión con Google</button>
-    <details class="help">
+    <details class="help" ${fixed ? 'hidden' : ''}>
       <summary>¿Cómo obtengo el Client ID?</summary>
       <ol>
         <li>Entra a <b>console.cloud.google.com</b> y crea un proyecto.</li>

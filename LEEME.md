@@ -34,8 +34,8 @@ Funciona en **Windows, Linux y Android** (y también en Mac/iPhone).
      - `http://localhost:8080` (si la usas desde tu computadora)
      - `https://TU-USUARIO.github.io` (si la publicas en GitHub Pages, ver abajo)
    - No necesitas "URI de redireccionamiento".
-5. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`).
-   Pégalo en la pantalla de inicio de la app, o ponlo en `config.js` para que no lo pida.
+5. Copia el **ID de cliente** (termina en `.apps.googleusercontent.com`) y guárdalo como variable
+   del repositorio (ver sección 2). **No lo escribas en el código.**
 
 > La primera vez Google mostrará "Google no verificó esta app". Es normal porque la app es tuya
 > y está en modo prueba: pulsa **Continuar**.
@@ -54,9 +54,16 @@ desde una dirección `https://` o `http://localhost`.
 
 ### Opción A — GitHub Pages (recomendada: sirve para PC y Android)
 1. Sube esta carpeta a un repositorio de GitHub.
-2. En el repositorio: **Settings → Pages → Deploy from a branch → main / (root)**.
-3. Tu app quedará en `https://TU-USUARIO.github.io/NOMBRE-REPO/`.
-4. Agrega `https://TU-USUARIO.github.io` como origen autorizado (paso 1.4).
+2. Guarda el Client ID como variable: **Settings → Secrets and variables → Actions → pestaña Variables →
+   New repository variable**. Nombre: `CATALOGO_CLIENT_ID`. Valor: tu Client ID.
+3. Activa la publicación automática: **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+4. Publica: cada cambio en `main` se publica solo. Para republicar sin cambios (por ejemplo, después de
+   cambiar la variable): pestaña **Actions → Publicar app → Run workflow**.
+5. Tu app quedará en `https://TU-USUARIO.github.io/NOMBRE-REPO/`.
+6. Agrega `https://TU-USUARIO.github.io` como origen autorizado (paso 1.4).
+
+El archivo `.github/workflows/publicar.yml` escribe el Client ID en `config.js` **solo en la copia publicada**.
+El `config.js` del repositorio se queda vacío. Si la variable existe, la app ya no muestra el campo del Client ID.
 
 ### Opción B — Solo en tu computadora
 Con Python instalado, abre una terminal en esta carpeta y ejecuta:
