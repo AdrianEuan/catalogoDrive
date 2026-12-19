@@ -16,6 +16,7 @@ const ICON = {
   left: I('<path d="m15 18-6-6 6-6"/>'),
   right: I('<path d="m9 18 6-6-6-6"/>'),
   ext: I('<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'),
+  expand: I('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
   trash: I('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),
   filter: I('<path d="M3 5h18l-7 8v6l-4-2v-4z"/>'),
   folder: I('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
@@ -363,7 +364,8 @@ function renderCatalog() {
     </div>
   </div>
   <dialog id="editor" class="editor-dlg"></dialog>
-  <dialog id="modal" class="modal-dlg"></dialog>`;
+  <dialog id="modal" class="modal-dlg"></dialog>
+  <dialog id="viewer" class="viewer-dlg"></dialog>`;
 
   $('#sort').value = S.sort;
   $('#q').addEventListener('input', debounce((e) => { S.q = e.target.value; renderGrid(); }, 150));
@@ -688,7 +690,8 @@ function renderEditor() {
   dlg.innerHTML = `
     <form class="editor" id="ed-form" autocomplete="off">
       <div class="ed-media">
-        <img id="ed-img" alt="">
+        <img id="ed-img" alt="" title="Ver en grande">
+        <button type="button" class="icon-btn ed-zoom" id="ed-zoom" title="Ver en grande">${ICON.expand}</button>
         <div class="ed-nav">
           <button type="button" class="icon-btn" id="ed-prev" ${i === 0 ? 'disabled' : ''} title="Anterior">${ICON.left}</button>
           <span>${i + 1} / ${list.length}</span>
@@ -722,6 +725,9 @@ function renderEditor() {
   const el = $('#ed-img');
   el.dataset.id = img.id;
   loadThumb(el, 1600);
+  // Tocar la foto la abre en grande dentro de la app (sin ir a Drive)
+  el.onclick = () => openViewer(img, el.src);
+  $('#ed-zoom').onclick = () => openViewer(img, el.src);
 
   const form = $('#ed-form');
   form.addEventListener('input', () => (S.editor.dirty = true));
@@ -807,6 +813,76 @@ async function saveEditor() {
       $('#ed-save-next').disabled = S.editor && S.editor.i === S.editor.list.length - 1;
     }
   }
+}
+
+// ---------- Visor a pantalla completa ----------
+function openViewer(img, quickSrc) {
+  const dlg = $('#viewer');
+  dlg.innerHTML = `
+    <div class="viewer">
+      <div class="v-stage" id="v-stage"><img id="v-img" alt="" draggable="false"></div>
+      <div class="v-bar">
+        <span class="v-name">${esc(recOf(img).leyenda || img.name)}</span>
+        <span class="v-hint" id="v-hint">Toca la foto para acercar</span>
+        <button type="button" class="icon-btn" id="v-close" title="Cerrar">${ICON.x}</button>
+      </div>
+    </div>`;
+  const stage = $('#v-stage', dlg);
+  const im = $('#v-img', dlg);
+  const hint = $('#v-hint', dlg);
+  // Primero la versión que ya está cargada (aparece al instante), luego la de alta resolución
+  if (quickSrc) im.src = quickSrc;
+  im.dataset.id = img.id;
+  loadThumb(im, 3000);
+
+  let zoomed = false;
+  let drag = null; // arrastre con el mouse cuando está ampliada
+  const setZoom = (on, x, y) => {
+    if (on) {
+      const r = im.getBoundingClientRect();
+      const fx = r.width ? (x - r.left) / r.width : 0.5;
+      const fy = r.height ? (y - r.top) / r.height : 0.5;
+      const w = Math.max(im.naturalWidth || 0, stage.clientWidth * 2.5);
+      stage.classList.add('zoomed');
+      im.style.width = `${Math.round(w)}px`;
+      const s = stage.getBoundingClientRect();
+      stage.scrollLeft = fx * im.offsetWidth - (x - s.left);
+      stage.scrollTop = fy * im.offsetHeight - (y - s.top);
+    } else {
+      stage.classList.remove('zoomed');
+      im.style.width = '';
+    }
+    zoomed = on;
+    hint.textContent = on ? 'Arrastra para moverte · toca para alejar' : 'Toca la foto para acercar';
+  };
+
+  stage.addEventListener('pointerdown', (e) => {
+    if (e.pointerType === 'mouse' && zoomed) {
+      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, l: stage.scrollLeft, t: stage.scrollTop, moved: false };
+    }
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!drag || !e.buttons) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 4) {
+      drag.moved = true;
+      stage.setPointerCapture(drag.id); // solo capturamos cuando de verdad se arrastra
+    }
+    if (drag.moved) {
+      stage.scrollLeft = drag.l - dx;
+      stage.scrollTop = drag.t - dy;
+    }
+  });
+  stage.addEventListener('pointerup', () => setTimeout(() => (drag = null), 0));
+  stage.addEventListener('click', (e) => {
+    if (drag?.moved) return; // fue un arrastre, no un clic
+    if (zoomed) setZoom(false); // ampliada: cualquier toque la aleja
+    else if (e.target === im) setZoom(true, e.clientX, e.clientY);
+    else dlg.close(); // toque en el fondo: cerrar
+  });
+  $('#v-close', dlg).onclick = () => dlg.close();
+  dlg.onclose = () => { dlg.innerHTML = ''; };
+  dlg.showModal();
 }
 
 // ---------- Ventanas: campos y ajustes ----------
