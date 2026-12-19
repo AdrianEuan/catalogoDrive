@@ -551,9 +551,9 @@ function renderGrid() {
       const sub = [r.codigo, r.categoria, r.anio].filter((x) => String(x ?? '').trim()).join(' · ') || img.name;
       const price = fmtMoney(r.precio);
       return `<button class="card" data-i="${i}" title="${esc(title || img.name)}">
-        <div class="thumb"><img data-id="${esc(img.id)}" alt="${esc(title || img.name)}">${info ? '' : '<span class="todo">Sin capturar</span>'}</div>
+        <div class="thumb"><img data-id="${esc(img.id)}" alt="${esc(title || img.name)}">${info ? '' : '<span class="todo">Sin capturar</span>'}${price ? `<span class="price-tag">${esc(price)}</span>` : ''}</div>
         <div class="meta">
-          <div class="title-row"><span class="title ${title ? '' : 'untitled'}">${esc(title || 'Sin título')}</span>${price ? `<span class="price">${esc(price)}</span>` : ''}</div>
+          <div class="title-row"><span class="title ${title ? '' : 'untitled'}">${esc(title || 'Sin título')}</span></div>
           <div class="sub">${esc(sub)}</div>
         </div>
       </button>`;
@@ -703,6 +703,7 @@ function renderEditor() {
           <div>
             <p class="kicker">Ficha · ${esc(img.name)}</p>
             <h2 class="${r.leyenda ? '' : 'untitled'}">${esc(r.leyenda || 'Sin título')}</h2>
+            <p class="ed-price ${fmtMoney(r.precio) ? '' : 'none'}" id="ed-price">${esc(fmtMoney(r.precio) || 'Sin precio')}</p>
             ${r.actualizado ? `<p class="kicker">Actualizado ${esc(r.actualizado)}</p>` : ''}
           </div>
           <button type="button" class="icon-btn" id="ed-close" title="Cerrar">${ICON.x}</button>
@@ -730,7 +731,14 @@ function renderEditor() {
   $('#ed-zoom').onclick = () => openViewer(img, el.src);
 
   const form = $('#ed-form');
-  form.addEventListener('input', () => (S.editor.dirty = true));
+  form.addEventListener('input', (e) => {
+    S.editor.dirty = true;
+    if (e.target.name === 'precio') {
+      const p = fmtMoney(e.target.value), el = $('#ed-price');
+      el.textContent = p || 'Sin precio';
+      el.classList.toggle('none', !p);
+    }
+  });
   form.addEventListener('change', () => (S.editor.dirty = true));
   $$('[data-addtag]', form).forEach((b) => (b.onclick = () => {
     const inp = $('#fld-etiquetas');
