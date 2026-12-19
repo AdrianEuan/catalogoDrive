@@ -128,5 +128,6 @@ js/drive.js           Inicio de sesión con Google, Drive y Sheets
 js/demo.js            Modo demo (datos de ejemplo en el navegador)
 js/fields.js          Definición de campos
 js/util.js            Utilidades
-icons/                Íconos de la app
+icons/                Íconos de la app (cajón de fichero con una fotografía)
+fonts/                Tipografías Newsreader e IBM Plex (licencia SIL OFL)
 ```

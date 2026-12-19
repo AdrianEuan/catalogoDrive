@@ -7,7 +7,7 @@
 //  - Si la página publicada no responde o da error (404, 500…), se ignora y la
 //    copia guardada sigue intacta.
 // Las imágenes y los datos siempre se piden a Google en vivo (no pasan por aquí).
-const CACHE = 'catalogo-v2';
+const CACHE = 'catalogo-v3';
 const SHELL = [
   './',
   'index.html',
@@ -23,6 +23,13 @@ const SHELL = [
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/icon-maskable-512.png',
+  'fonts/newsreader.woff2',
+  'fonts/newsreader-italic.woff2',
+  'fonts/plex-sans-400.woff2',
+  'fonts/plex-sans-500.woff2',
+  'fonts/plex-sans-600.woff2',
+  'fonts/plex-mono-400.woff2',
+  'fonts/plex-mono-500.woff2',
 ];
 
 self.addEventListener('install', (e) => {

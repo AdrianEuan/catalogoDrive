@@ -40,7 +40,7 @@ jobs:
       - name: Preparar archivos
         run: |
           mkdir -p _site
-          cp -r index.html styles.css config.js sw.js manifest.webmanifest js icons _site/
+          cp -r index.html styles.css config.js sw.js manifest.webmanifest js icons fonts _site/
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

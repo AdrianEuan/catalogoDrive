@@ -13,7 +13,7 @@ function art(i, kind, hue) {
   const h2 = (hue + 40) % 360;
   let shapes = '';
   if (kind === 'Paisaje') {
-    shapes = `<circle cx="${420 + r() * 100}" cy="${90 + r() * 40}" r="38" fill="hsl(${(hue + 180) % 360} 90% 85%)"/>
+    shapes = `<circle cx="${420 + r() * 100}" cy="${90 + r() * 40}" r="38" fill="hsl(${(hue + 180) % 360} 45% 86%)"/>
       <path d="M0 330 L${120 + r() * 60} ${180 + r() * 40} L260 300 L${380 + r() * 60} ${150 + r() * 50} L600 320 V450 H0Z" fill="hsl(${hue} 35% 30%)"/>
       <path d="M0 380 Q150 330 300 370 T600 360 V450 H0Z" fill="hsl(${hue} 40% 20%)"/>`;
   } else if (kind === 'Retrato') {
@@ -27,15 +27,15 @@ function art(i, kind, hue) {
   } else if (kind === 'Naturaleza muerta') {
     shapes = `<rect x="0" y="330" width="600" height="120" fill="hsl(${hue} 30% 25%)"/>
       <path d="M250 330 Q230 230 270 200 L330 200 Q370 230 350 330Z" fill="hsl(${h2} 45% 55%)"/>
-      <circle cx="${180 + r() * 20}" cy="310" r="26" fill="hsl(${(hue + 120) % 360} 70% 50%)"/>
-      <circle cx="${410 + r() * 20}" cy="312" r="22" fill="hsl(${(hue + 160) % 360} 70% 55%)"/>`;
+      <circle cx="${180 + r() * 20}" cy="310" r="26" fill="hsl(${(hue + 120) % 360} 40% 48%)"/>
+      <circle cx="${410 + r() * 20}" cy="312" r="22" fill="hsl(${(hue + 160) % 360} 40% 52%)"/>`;
   } else {
     for (let k = 0; k < 9; k++) {
-      shapes += `<circle cx="${r() * 600}" cy="${r() * 450}" r="${20 + r() * 90}" fill="hsl(${(hue + k * 37) % 360} 70% 60%)" opacity="0.75"/>`;
+      shapes += `<circle cx="${r() * 600}" cy="${r() * 450}" r="${20 + r() * 90}" fill="hsl(${(hue + k * 37) % 360} 32% 56%)" opacity="0.8"/>`;
     }
   }
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="600" height="450">
-    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 60% 70%)"/><stop offset="1" stop-color="hsl(${h2} 50% 45%)"/></linearGradient></defs>
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${hue} 30% 74%)"/><stop offset="1" stop-color="hsl(${h2} 24% 44%)"/></linearGradient></defs>
     <rect width="600" height="450" fill="url(#g)"/>${shapes}</svg>`;
   return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
 }
@@ -69,7 +69,7 @@ function seed() {
   SEED.forEach(([kind, leyenda, descripcion, etiquetas, anio, precio, autor], i) => {
     const id = `demo-${String(i + 1).padStart(3, '0')}`;
     const name = `IMG_${String(1001 + i)}.jpg`;
-    images.push({ id, name, kind, hue: (i * 47) % 360, createdTime: new Date(2024, 0, 1 + i * 9).toISOString() });
+    images.push({ id, name, kind, hue: [18, 34, 48, 88, 150, 196, 210, 352][i % 8] + (i % 3) * 6, createdTime: new Date(2024, 0, 1 + i * 9).toISOString() });
     // Las primeras 14 tienen información completa; las demás solo algo o nada
     if (i < 14) {
       records[id] = {

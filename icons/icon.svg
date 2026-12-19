@@ -1,9 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#0f766e"/>
-  <g fill="#ffffff">
-    <rect x="112" y="112" width="128" height="128" rx="26"/>
-    <rect x="272" y="112" width="128" height="128" rx="26" opacity="0.75"/>
-    <rect x="112" y="272" width="128" height="128" rx="26" opacity="0.75"/>
-    <rect x="272" y="272" width="128" height="128" rx="26"/>
+  <rect width="512" height="512" rx="112" fill="#7a2a1d"/>
+  <!-- ficha de atrás -->
+  <rect x="178" y="74" width="206" height="196" rx="8" fill="#d8ccb4" transform="rotate(7 281 172)"/>
+  <!-- fotografía con su ficha -->
+  <rect x="134" y="92" width="214" height="200" rx="8" fill="#f4eee1" transform="rotate(-4 241 192)"/>
+  <g transform="rotate(-4 241 192)">
+    <rect x="152" y="110" width="178" height="118" rx="3" fill="#2a2520"/>
+    <circle cx="290" cy="140" r="15" fill="#e9b872"/>
+    <path d="M152 228 L204 166 L238 204 L262 180 L330 228 Z" fill="#c9764f"/>
+    <path d="M152 228 L204 166 L222 188 L188 228 Z" fill="#a85c3a"/>
   </g>
+  <!-- cajón del fichero -->
+  <rect x="88" y="252" width="336" height="186" rx="16" fill="#efe6d3"/>
+  <rect x="88" y="252" width="336" height="14" rx="7" fill="#d9ccb2"/>
+  <!-- portaetiqueta -->
+  <rect x="190" y="296" width="132" height="58" rx="5" fill="#fbf7ee" stroke="#2a2520" stroke-width="7"/>
+  <path d="M212 316 H300 M212 334 H280" stroke="#2a2520" stroke-width="6" stroke-linecap="round"/>
+  <!-- tirador -->
+  <rect x="206" y="384" width="100" height="18" rx="9" fill="#2a2520"/>
+  <rect x="214" y="374" width="12" height="16" rx="3" fill="#2a2520"/>
+  <rect x="286" y="374" width="12" height="16" rx="3" fill="#2a2520"/>
 </svg>

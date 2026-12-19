@@ -107,7 +107,7 @@ function renderWelcome() {
   const cid = configClientId();
   const fixed = !!fixedClientId(); // ya viene configurado: no mostramos el campo técnico
   screen(`
-    <div class="hero-ic">${ICON.logo}</div>
+    <img class="hero-ic" src="icons/icon.svg" alt="">
     <h1>Catálogo de imágenes</h1>
     <p class="lead">Organiza las imágenes de una carpeta de Google Drive: captura su información, búscalas y fíltralas por categoría.</p>
 
@@ -163,7 +163,7 @@ function renderWelcome() {
 
 function renderConnect() {
   screen(`
-    <div class="hero-ic">${ICON.logo}</div>
+    <img class="hero-ic" src="icons/icon.svg" alt="">
     <h1>Catálogo de imágenes</h1>
     <p class="lead">Carpeta: <b>${esc(settings.folderName || '')}</b></p>
     <button class="btn primary block" id="go">Conectar con Google</button>
@@ -328,7 +328,7 @@ function renderCatalog() {
   app.innerHTML = `
   <div class="shell">
     <header class="topbar">
-      <div class="brand">${ICON.logo}<div><b>Catálogo</b><small>${esc(b.label)}</small></div></div>
+      <div class="brand"><img class="brand-ic" src="icons/icon.svg" alt=""><div><b>Catálogo</b><small>${esc(b.label)}</small></div></div>
       <label class="search">${ICON.search}<input id="q" type="search" placeholder="Buscar por leyenda, descripción, etiqueta…" value="${esc(S.q)}" autocomplete="off"></label>
       <div class="top-actions">
         <button class="btn primary" id="btn-add" title="Agregar imágenes">${ICON.plus}<span>Agregar</span></button>
@@ -544,17 +544,16 @@ function renderGrid() {
     .map((img, i) => {
       const r = recOf(img);
       const info = hasInfo(r);
-      const title = r.leyenda || img.name;
-      const sub = [r.categoria, r.anio].filter((x) => String(x ?? '').trim()).join(' · ');
+      const title = String(r.leyenda ?? '').trim();
+      // Línea de ficha: código · categoría · año (o el nombre del archivo si aún no tiene datos)
+      const sub = [r.codigo, r.categoria, r.anio].filter((x) => String(x ?? '').trim()).join(' · ') || img.name;
       const price = fmtMoney(r.precio);
-      return `<button class="card" data-i="${i}" title="${esc(title)}">
-        <div class="thumb"><img data-id="${esc(img.id)}" alt="${esc(title)}"></div>
+      return `<button class="card" data-i="${i}" title="${esc(title || img.name)}">
+        <div class="thumb"><img data-id="${esc(img.id)}" alt="${esc(title || img.name)}">${info ? '' : '<span class="todo">Sin capturar</span>'}</div>
         <div class="meta">
-          <div class="title">${esc(title)}</div>
-          <div class="sub">${esc(sub) || '&nbsp;'}</div>
+          <div class="title-row"><span class="title ${title ? '' : 'untitled'}">${esc(title || 'Sin título')}</span>${price ? `<span class="price">${esc(price)}</span>` : ''}</div>
+          <div class="sub">${esc(sub)}</div>
         </div>
-        ${price ? `<span class="price">${esc(price)}</span>` : ''}
-        ${info ? '' : '<span class="todo">Sin capturar</span>'}
       </button>`;
     })
     .join('');
@@ -698,7 +697,11 @@ function renderEditor() {
       </div>
       <div class="ed-side">
         <header class="ed-head">
-          <div><h2>Información de la imagen</h2><p class="muted small">${esc(img.name)}${r.actualizado ? ` · Actualizado ${esc(r.actualizado)}` : ''}</p></div>
+          <div>
+            <p class="kicker">Ficha · ${esc(img.name)}</p>
+            <h2 class="${r.leyenda ? '' : 'untitled'}">${esc(r.leyenda || 'Sin título')}</h2>
+            ${r.actualizado ? `<p class="kicker">Actualizado ${esc(r.actualizado)}</p>` : ''}
+          </div>
           <button type="button" class="icon-btn" id="ed-close" title="Cerrar">${ICON.x}</button>
         </header>
         <div class="ed-fields">
