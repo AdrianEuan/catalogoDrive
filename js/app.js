@@ -16,6 +16,9 @@ const ICON = {
   left: I('<path d="m15 18-6-6 6-6"/>'),
   right: I('<path d="m9 18 6-6-6-6"/>'),
   ext: I('<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>'),
+  sun: I('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
+  moon: I('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),
+  auto: I('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
   expand: I('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
   trash: I('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),
   filter: I('<path d="M3 5h18l-7 8v6l-4-2v-4z"/>'),
@@ -970,6 +973,11 @@ function openSettings() {
        ${b.sheetUrl ? `<dt>Hoja de datos</dt><dd><a href="${esc(b.sheetUrl)}" target="_blank" rel="noopener">${esc(SHEET_NAME)} ${ICON.ext}</a></dd>` : ''}
        <dt>Imágenes</dt><dd>${S.images.length} (${done} con información)</dd>
      </dl>
+     <h4>Tema</h4>
+     <div class="theme-pick" role="radiogroup" aria-label="Tema">
+       ${[['auto', 'Automático', ICON.auto], ['light', 'Claro', ICON.sun], ['dark', 'Oscuro', ICON.moon]]
+         .map(([v, l, ic]) => `<button type="button" role="radio" data-theme="${v}">${ic}<span>${l}</span></button>`).join('')}
+     </div>
      <div class="stack">
        <button class="btn block" id="s-csv">${ICON.download}<span>Exportar catálogo a CSV</span></button>
        ${b.kind === 'drive'
@@ -979,6 +987,14 @@ function openSettings() {
             <button class="btn primary block" id="s-exit">Salir del demo y conectar Google Drive</button>`}
      </div>`,
     (dlg) => {
+      const picks = $$('.theme-pick button', dlg);
+      const marks = () => picks.forEach((x) => {
+        const on = x.dataset.theme === window.CatalogoTheme.get();
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-checked', String(on));
+      });
+      picks.forEach((x) => (x.onclick = () => { window.CatalogoTheme.set(x.dataset.theme); marks(); }));
+      marks();
       $('#s-csv', dlg).onclick = exportCsv;
       if (b.kind === 'drive') {
         $('#s-folder', dlg).onclick = () => { dlg.close(); renderFolderPicker(); };

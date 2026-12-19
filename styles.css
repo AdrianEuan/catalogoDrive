@@ -26,8 +26,9 @@
   --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Menlo, monospace;
   color-scheme: light;
 }
+/* Oscuro: automático según el sistema, salvo que se elija "Claro" en Ajustes */
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --paper: #171512;
     --paper-2: #1f1c18;
     --card: #221f1a;
@@ -42,6 +43,22 @@
     --lightbox: #0e0c0a;
     color-scheme: dark;
   }
+}
+/* Oscuro elegido a mano en Ajustes */
+:root[data-theme="dark"] {
+  --paper: #171512;
+  --paper-2: #1f1c18;
+  --card: #221f1a;
+  --rule: #34302a;
+  --rule-strong: #4c463c;
+  --ink: #ece5d6;
+  --ink-2: #a69c8a;
+  --accent: #dd8a66;
+  --accent-ink: #1a120e;
+  --accent-soft: #3a241b;
+  --danger: #f08a7a;
+  --lightbox: #0e0c0a;
+  color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -78,6 +95,11 @@ h4, .kicker {
 .wrap { flex-wrap: wrap; }
 .grow { flex: 1; min-width: 180px; }
 .stack { display: grid; gap: 0.5rem; }
+.theme-pick { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--rule-strong); border-radius: 3px; overflow: hidden; margin: -0.5rem 0 0.3rem; }
+.theme-pick button { font: inherit; font-size: 0.9rem; padding: 0.6rem 0.4rem; border: 0; background: transparent; color: var(--ink-2); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; }
+.theme-pick button + button { border-left: 1px solid var(--rule-strong); }
+.theme-pick button.on { background: var(--ink); color: var(--paper); font-weight: 600; }
+.theme-pick .ic { width: 16px; height: 16px; flex: none; }
 .ic { width: 18px; height: 18px; flex: none; stroke-width: 1.6; }
 
 /* ---------- Controles ---------- */
@@ -357,7 +379,7 @@ dialog::backdrop { background: rgb(20 16 12 / 0.6); }
 .modal-dlg { width: min(560px, calc(100vw - 32px)); }
 .modal {
   background: var(--card); border-radius: 4px; padding: 24px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
-  display: grid; gap: 1rem; max-height: calc(100vh - 48px); overflow: auto;
+  display: grid; gap: 1rem; align-content: start; max-height: calc(100vh - 48px); overflow: auto;
 }
 .modal p { margin: 0; }
 .m-head { display: flex; justify-content: space-between; align-items: center; padding-bottom: 0.8rem; border-bottom: 1px solid var(--ink); }
