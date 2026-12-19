@@ -250,8 +250,9 @@ dialog::backdrop { background: rgb(10 10 10 / 0.55); backdrop-filter: blur(2px);
   height: 100%; display: grid; grid-template-columns: 1.15fr 1fr;
   background: var(--surface); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow);
 }
-.ed-media { position: relative; background: #0d0d0c; display: grid; place-items: center; min-height: 0; }
-.ed-media img { max-width: 100%; max-height: 100%; object-fit: contain; opacity: 0; transition: opacity 0.2s; }
+.ed-media { position: relative; background: #0d0d0c; min-height: 0; overflow: hidden; }
+/* La foto se ajusta dentro de un recuadro fijo: vertical u horizontal, el recuadro no cambia de tamaño */
+.ed-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity 0.2s; }
 .ed-media img.ready { opacity: 1; }
 .ed-nav {
   position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
@@ -323,7 +324,7 @@ dialog::backdrop { background: rgb(10 10 10 / 0.55); backdrop-filter: blur(2px);
   }
   .filters-open .filters { transform: none; box-shadow: var(--shadow); }
   .filters-open .scrim { display: block; position: fixed; inset: 0; z-index: 30; background: rgb(0 0 0 / 0.4); }
-  .editor { grid-template-columns: 1fr; grid-template-rows: 38% 1fr; }
+  .editor { grid-template-columns: 1fr; grid-template-rows: minmax(0, 38%) minmax(0, 1fr); }
 }
 @media (max-width: 640px) {
   .topbar { flex-wrap: wrap; gap: 0.5rem; padding: 8px 16px; padding-top: max(8px, env(safe-area-inset-top)); }
