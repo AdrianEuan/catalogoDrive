@@ -679,21 +679,27 @@ function fieldText(f, v) {
 
 // Detalle en texto plano (el título y el precio ya van en la cabecera)
 // Datos cortos que van juntos en una fila, arriba del detalle
-const SPEC_KEYS = ['acunacion', 'anio', 'categoria'];
+// (El año y la categoría van arriba del título, en la cabecera)
+const SPEC_KEYS = ['acunacion'];
+
+// Línea arriba del título: año · categoría
+function headLine(r) {
+  return [r.anio, r.categoria].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ');
+}
 
 function detailHtml(r) {
   const fields = allFields();
   const specs = SPEC_KEYS.map((k) => fields.find((f) => f.key === k)).filter(Boolean)
     .map((f) => [f, fieldText(f, r[f.key])]);
   const rows = fields
-    .filter((f) => f.key !== 'leyenda' && f.key !== 'precio' && !SPEC_KEYS.includes(f.key))
+    .filter((f) => !['leyenda', 'precio', 'anio', 'categoria'].includes(f.key) && !SPEC_KEYS.includes(f.key))
     .map((f) => [f, fieldText(f, r[f.key])])
     .filter(([, t]) => t);
-  if (!rows.length && !specs.some(([, t]) => t)) {
+  if (!rows.length && !specs.some(([, t]) => t) && !headLine(r)) {
     return `<p class="d-empty">Esta imagen aún no tiene información capturada.<br>Toca <b>Editar</b> para agregarla.</p>`;
   }
   const strip = specs.some(([, t]) => t)
-    ? `<div class="d-specs">${specs.map(([f, t]) => `<div><dt>${esc(f.label)}</dt><dd class="${t ? '' : 'none'} ${f.type === 'number' ? '' : 'txt'}">${esc(t || '—')}</dd></div>`).join('')}</div>`
+    ? `<div class="d-specs">${specs.filter(([, t]) => t).map(([f, t]) => `<div><dt>${esc(f.label)}</dt><dd class="${t ? '' : 'none'} ${f.type === 'number' ? '' : 'txt'}">${esc(t || '—')}</dd></div>`).join('')}</div>`
     : '';
   return strip + rows
     .map(([f, t]) => `<div class="dfield ${fieldSize(f)}${f.type === 'textarea' ? ' long' : ''}"><dt>${esc(f.label)}</dt><dd>${esc(t)}</dd></div>`)
@@ -743,10 +749,12 @@ function renderEditor() {
       <div class="ed-side">
         <header class="ed-head">
           <div>
-            <p class="kicker">${edit ? 'Editando' : 'Ficha'} · ${esc(img.name)}</p>
+            ${edit
+              ? `<p class="kicker">Editando · ${esc(img.name)}</p>`
+              : `<p class="kicker ed-line ${headLine(r) ? '' : 'none'}">${esc(headLine(r) || 'Sin año ni categoría')}</p>`}
             <h2 id="ed-title" class="${r.leyenda ? '' : 'untitled'}">${esc(r.leyenda || 'Sin título')}</h2>
             <p class="ed-price ${fmtMoney(r.precio) ? '' : 'none'}" id="ed-price">${esc(fmtMoney(r.precio) || 'Sin precio')}</p>
-            <p class="kicker" id="ed-upd" ${r.actualizado ? '' : 'hidden'}>Actualizado ${esc(r.actualizado || '')}</p>
+            <p class="kicker ed-meta" id="ed-upd">${esc([r.actualizado ? `Actualizado ${r.actualizado}` : '', edit ? '' : img.name].filter(Boolean).join(' · '))}</p>
           </div>
           <button type="button" class="icon-btn" id="ed-close" title="Cerrar">${ICON.x}</button>
         </header>
@@ -905,8 +913,7 @@ function refreshAfterSave(r) {
   }
   const u = $('#ed-upd');
   if (u) {
-    u.textContent = `Actualizado ${r.actualizado || ''}`;
-    u.hidden = !r.actualizado;
+    u.textContent = r.actualizado ? `Actualizado ${r.actualizado}` : '';
   }
   renderFilters();
   renderGrid();

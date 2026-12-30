@@ -359,6 +359,10 @@ dialog::backdrop { background: rgb(20 16 12 / 0.6); }
 .ed-head { display: flex; justify-content: space-between; align-items: start; gap: 0.5rem; padding: 20px 24px 14px; border-bottom: 1px solid var(--rule); }
 .ed-head > div { display: grid; gap: 0.25rem; min-width: 0; }
 .ed-head .kicker { word-break: break-all; }
+.ed-head .ed-line { color: var(--accent); font-weight: 500; font-size: 12px; letter-spacing: 0.1em; }
+.ed-head .ed-line.none { color: var(--ink-2); font-weight: 400; }
+.ed-head .ed-meta { font-size: 10px; opacity: 0.85; }
+.ed-head .ed-meta:empty { display: none; }
 .ed-head h2.untitled { font-style: italic; color: var(--ink-2); }
 .ed-fields { flex: 1; overflow: auto; padding: 18px 24px 24px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem 0.9rem; align-content: start; }
 .ed-fields .field { grid-column: span 3; }
