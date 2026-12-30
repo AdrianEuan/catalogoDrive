@@ -24,6 +24,9 @@ const ICON = {
   trash: I('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),
   filter: I('<path d="M3 5h18l-7 8v6l-4-2v-4z"/>'),
   folder: I('<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+  vgrid: I('<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/>'),
+  vlist: I('<rect x="3" y="4" width="5" height="5"/><rect x="3" y="15" width="5" height="5"/><path d="M11 6h10M11 9h6M11 17h10M11 20h6"/>'),
+  vphotos: I('<rect x="2" y="2" width="6" height="6"/><rect x="9" y="2" width="6" height="6"/><rect x="16" y="2" width="6" height="6"/><rect x="2" y="9" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/><rect x="16" y="9" width="6" height="6"/><rect x="2" y="16" width="6" height="6"/><rect x="9" y="16" width="6" height="6"/><rect x="16" y="16" width="6" height="6"/>'),
   image: I('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'),
   download: I('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),
   logo: I('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
@@ -45,6 +48,8 @@ const S = {
   q: '',
   f: emptyFilters(),
   sort: load(UI_KEY, {}).sort || 'nombre',
+  view: load(UI_KEY, {}).view || 'grid', // grid | list | photos
+  size: load(UI_KEY, {}).size || 'm', // s | m | l
   list: [],
   editor: null, // { list, i, dirty }
 };
@@ -362,6 +367,7 @@ function renderCatalog() {
               <option value="recientes">Capturadas recientemente</option>
             </select>
           </label>
+          <button class="icon-btn" id="btn-view" title="Cambiar vista" aria-label="Cambiar vista">${ICON[VIEWS[S.view]?.icon || 'vgrid']}</button>
         </div>
         <div class="chips" id="chips"></div>
         <div class="grid" id="grid"></div>
@@ -374,7 +380,8 @@ function renderCatalog() {
 
   $('#sort').value = S.sort;
   $('#q').addEventListener('input', debounce((e) => { S.q = e.target.value; renderGrid(); }, 150));
-  $('#sort').onchange = (e) => { S.sort = e.target.value; save(UI_KEY, { sort: S.sort }); renderGrid(); };
+  $('#sort').onchange = (e) => { S.sort = e.target.value; saveUi(); renderGrid(); };
+  $('#btn-view').onclick = openViewMenu;
   $('#btn-add').onclick = () => $('#file').click();
   $('#file').onchange = (e) => uploadFiles([...e.target.files]).finally(() => (e.target.value = ''));
   $('#btn-sync').onclick = sync;
@@ -531,6 +538,88 @@ function renderChips() {
 }
 
 let observer;
+const VIEWS = {
+  grid: { label: 'Cuadrícula', icon: 'vgrid' },
+  list: { label: 'Lista', icon: 'vlist' },
+  photos: { label: 'Solo fotos', icon: 'vphotos' },
+};
+const SIZES = { s: 'Chica', m: 'Mediana', l: 'Grande' };
+
+function saveUi() {
+  save(UI_KEY, { sort: S.sort, view: S.view, size: S.size });
+}
+
+function cardHtml(img, i) {
+  const r = recOf(img);
+  const info = hasInfo(r);
+  const title = String(r.leyenda ?? '').trim();
+  const alt = esc(title || img.name);
+  const price = fmtMoney(r.precio);
+  const line = [r.anio, r.categoria].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ');
+  const titleHtml = `<span class="title ${title ? '' : 'untitled'}">${esc(title || 'Sin título')}</span>`;
+
+  if (S.view === 'photos') {
+    return `<button class="card" data-i="${i}" title="${alt}" aria-label="${alt}">
+      <div class="thumb"><img data-id="${esc(img.id)}" alt="${alt}"></div>
+    </button>`;
+  }
+  if (S.view === 'list') {
+    const ac = num(r.acunacion);
+    const extra = Number.isFinite(ac) && String(r.acunacion ?? '').trim() !== '' ? `Acuñación ${ac.toLocaleString('es-MX')}` : '';
+    return `<button class="card" data-i="${i}" title="${alt}">
+      <div class="thumb"><img data-id="${esc(img.id)}" alt="${alt}"></div>
+      <div class="meta">
+        ${titleHtml}
+        <div class="sub">${esc(line || (info ? '' : img.name))}</div>
+        ${extra ? `<div class="sub">${esc(extra)}</div>` : ''}
+      </div>
+      <div class="end">${price ? `<span class="lprice">${esc(price)}</span>` : ''}${info ? '' : '<span class="ltodo">Sin capturar</span>'}</div>
+    </button>`;
+  }
+  return `<button class="card" data-i="${i}" title="${alt}">
+    <div class="thumb"><img data-id="${esc(img.id)}" alt="${alt}">${info ? '' : '<span class="todo">Sin capturar</span>'}${price ? `<span class="price-tag">${esc(price)}</span>` : ''}</div>
+    <div class="meta">
+      <div class="title-row">${titleHtml}</div>
+      <div class="sub">${esc(line || img.name)}</div>
+    </div>
+  </button>`;
+}
+
+// Menú para elegir vista y tamaño (se aplica al instante)
+function openViewMenu() {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'sheet-dlg';
+  const paint = () => {
+    dlg.innerHTML = `<div class="sheet">
+      <div class="sheet-head"><h3>Ver imágenes</h3><button type="button" class="icon-btn" data-close title="Cerrar">${ICON.x}</button></div>
+      <h4>Vista</h4>
+      <div class="opts three">${Object.entries(VIEWS)
+        .map(([k, v]) => `<button type="button" class="opt ${S.view === k ? 'on' : ''}" data-view="${k}" aria-pressed="${S.view === k}">${ICON[v.icon]}<span>${v.label}</span></button>`)
+        .join('')}</div>
+      <h4>Tamaño</h4>
+      <div class="opts three">${Object.entries(SIZES)
+        .map(([k, v]) => `<button type="button" class="opt sz ${S.size === k ? 'on' : ''}" data-size="${k}" aria-pressed="${S.size === k}"><i class="dot d-${k}"></i><span>${v}</span></button>`)
+        .join('')}</div>
+    </div>`;
+  };
+  paint();
+  dlg.addEventListener('click', (e) => {
+    if (e.target === dlg || e.target.closest('[data-close]')) return dlg.close();
+    const v = e.target.closest('[data-view]')?.dataset.view;
+    const z = e.target.closest('[data-size]')?.dataset.size;
+    if (!v && !z) return;
+    if (v) S.view = v;
+    if (z) S.size = z;
+    saveUi();
+    $('#btn-view').innerHTML = ICON[VIEWS[S.view].icon];
+    paint();
+    renderGrid();
+  });
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.appendChild(dlg);
+  dlg.showModal();
+}
+
 function renderGrid() {
   S.list = filtered();
   renderChips();
@@ -547,23 +636,8 @@ function renderGrid() {
     return;
   }
 
-  grid.innerHTML = S.list
-    .map((img, i) => {
-      const r = recOf(img);
-      const info = hasInfo(r);
-      const title = String(r.leyenda ?? '').trim();
-      // Línea de ficha: código · categoría · año (o el nombre del archivo si aún no tiene datos)
-      const sub = [r.categoria, r.anio].filter((x) => String(x ?? '').trim()).join(' · ') || img.name;
-      const price = fmtMoney(r.precio);
-      return `<button class="card" data-i="${i}" title="${esc(title || img.name)}">
-        <div class="thumb"><img data-id="${esc(img.id)}" alt="${esc(title || img.name)}">${info ? '' : '<span class="todo">Sin capturar</span>'}${price ? `<span class="price-tag">${esc(price)}</span>` : ''}</div>
-        <div class="meta">
-          <div class="title-row"><span class="title ${title ? '' : 'untitled'}">${esc(title || 'Sin título')}</span></div>
-          <div class="sub">${esc(sub)}</div>
-        </div>
-      </button>`;
-    })
-    .join('');
+  grid.className = `grid view-${S.view} size-${S.size}`;
+  grid.innerHTML = S.list.map((img, i) => cardHtml(img, i)).join('');
 
   observer?.disconnect();
   observer = new IntersectionObserver(
@@ -571,7 +645,7 @@ function renderGrid() {
       for (const en of entries) {
         if (!en.isIntersecting) continue;
         observer.unobserve(en.target);
-        loadThumb(en.target);
+        loadThumb(en.target, S.size === 'l' ? 800 : S.size === 's' && S.view === 'list' ? 200 : 400);
       }
     },
     { rootMargin: '400px' }
