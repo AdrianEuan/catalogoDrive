@@ -611,7 +611,7 @@ async function uploadFiles(files) {
   renderGrid();
   if (last && files.length === 1) {
     toast('Imagen agregada. Captura su información.', 'ok');
-    openEditor([last], 0, true);
+    openEditor([last], 0, true, last.id);
   } else if (last) {
     toast(`${files.length} imágenes agregadas`, 'ok');
   }
@@ -706,8 +706,9 @@ function detailHtml(r) {
     .join('');
 }
 
-function openEditor(list, i, edit = false) {
-  S.editor = { list, i, dirty: false, edit };
+// fresh: id de la imagen recién agregada (para preguntar si se queda sin información)
+function openEditor(list, i, edit = false, fresh = null) {
+  S.editor = { list, i, dirty: false, edit, fresh };
   const dlg = $('#editor');
   if (!dlg.open) dlg.showModal();
   dlg.oncancel = (e) => {
@@ -717,8 +718,33 @@ function openEditor(list, i, edit = false) {
   renderEditor();
 }
 
-function closeEditor() {
-  if (S.editor?.dirty && !confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
+async function closeEditor() {
+  const ed = S.editor;
+  if (!ed) return;
+  const img = ed.list[ed.i];
+  if (img && ed.fresh === img.id && !hasInfo(recOf(img))) {
+    const choice = await ask({
+      title: 'Esta imagen no tiene información',
+      text: ed.dirty
+        ? 'Lo que escribiste todavía no se ha guardado. ¿Qué quieres hacer con la imagen?'
+        : 'La imagen ya se agregó, pero no capturaste ningún dato. ¿Qué quieres hacer?',
+      buttons: [
+        { id: 'keep', label: 'Guardar imagen y llenar después' },
+        { id: 'delete', label: 'Eliminar imagen', kind: 'danger' },
+        { id: 'stay', label: 'Seguir capturando', kind: 'primary' },
+      ],
+      cancel: 'stay',
+    });
+    if (choice === 'stay') return;
+    if (choice === 'delete') {
+      ed.dirty = false;
+      await deleteImage(img, false);
+      return;
+    }
+    toast('Imagen guardada. Aparece como "Sin capturar" para llenarla después.', 'ok', 3500);
+  } else if (ed.dirty && !confirm('Hay cambios sin guardar. ¿Descartarlos?')) {
+    return;
+  }
   $('#editor').close();
   S.editor = null;
   renderFilters();
@@ -818,6 +844,7 @@ function renderEditor() {
   };
   // Cambiar entre ver el detalle y editarlo
   const setMode = (toEdit) => {
+    if (!toEdit && S.editor.fresh === img.id && !hasInfo(recOf(img))) return closeEditor();
     if (!toEdit && S.editor.dirty && !confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
     S.editor.edit = toEdit;
     S.editor.dirty = false;
@@ -919,12 +946,36 @@ function refreshAfterSave(r) {
   renderGrid();
 }
 
+// Pregunta con varios botones. Devuelve el id del botón elegido.
+function ask({ title, text, buttons, cancel }) {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ask-dlg';
+    dlg.innerHTML = `<div class="ask" role="alertdialog" aria-labelledby="ask-t" aria-describedby="ask-x">
+      <h3 id="ask-t">${esc(title)}</h3>
+      <p id="ask-x">${esc(text)}</p>
+      <div class="ask-btns">${buttons
+        .map((b) => `<button type="button" class="btn block ${b.kind === 'primary' ? 'primary' : b.kind === 'danger' ? 'ghost danger' : ''}" data-v="${esc(b.id)}">${esc(b.label)}</button>`)
+        .join('')}</div>
+    </div>`;
+    let value = cancel;
+    dlg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-v]');
+      if (b) { value = b.dataset.v; dlg.close(); }
+    });
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(value); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    dlg.querySelector('.btn.primary')?.focus();
+  });
+}
+
 // ---------- Borrar imagen ----------
-async function deleteImage(img) {
+async function deleteImage(img, confirmFirst = true) {
   const where = S.backend.kind === 'drive'
     ? 'Se moverá a la papelera de Google Drive; desde ahí puedes recuperarla durante 30 días.'
     : 'Se quitará del demo.';
-  if (!confirm(`¿Borrar la imagen "${img.name}"?\n\n${where}`)) return;
+  if (confirmFirst && !confirm(`¿Borrar la imagen "${img.name}"?\n\n${where}`)) return;
   const btn = $('#ed-del');
   if (btn) btn.disabled = true;
   try {

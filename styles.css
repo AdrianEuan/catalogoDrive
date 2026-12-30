@@ -403,6 +403,11 @@ dialog::backdrop { background: rgb(20 16 12 / 0.6); }
 }
 
 .modal-dlg { width: min(560px, calc(100vw - 32px)); }
+.ask-dlg { width: min(400px, calc(100vw - 32px)); margin: auto; }
+.ask { background: var(--card); border-radius: 4px; padding: 22px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.4); display: grid; gap: 0.7rem; }
+.ask h3 { margin: 0; font: 500 1.35rem/1.2 var(--serif); }
+.ask p { margin: 0 0 0.4rem; color: var(--ink-2); line-height: 1.5; }
+.ask-btns { display: grid; gap: 0.5rem; }
 .modal {
   background: var(--card); border-radius: 4px; padding: 24px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.35);
   display: grid; gap: 1rem; align-content: start; max-height: calc(100vh - 48px); overflow: auto;
