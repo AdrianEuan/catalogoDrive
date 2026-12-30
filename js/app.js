@@ -678,15 +678,24 @@ function fieldText(f, v) {
 }
 
 // Detalle en texto plano (el título y el precio ya van en la cabecera)
+// Datos cortos que van juntos en una fila, arriba del detalle
+const SPEC_KEYS = ['acunacion', 'anio', 'categoria'];
+
 function detailHtml(r) {
-  const rows = allFields()
-    .filter((f) => f.key !== 'leyenda' && f.key !== 'precio')
+  const fields = allFields();
+  const specs = SPEC_KEYS.map((k) => fields.find((f) => f.key === k)).filter(Boolean)
+    .map((f) => [f, fieldText(f, r[f.key])]);
+  const rows = fields
+    .filter((f) => f.key !== 'leyenda' && f.key !== 'precio' && !SPEC_KEYS.includes(f.key))
     .map((f) => [f, fieldText(f, r[f.key])])
     .filter(([, t]) => t);
-  if (!rows.length) {
+  if (!rows.length && !specs.some(([, t]) => t)) {
     return `<p class="d-empty">Esta imagen aún no tiene información capturada.<br>Toca <b>Editar</b> para agregarla.</p>`;
   }
-  return rows
+  const strip = specs.some(([, t]) => t)
+    ? `<div class="d-specs">${specs.map(([f, t]) => `<div><dt>${esc(f.label)}</dt><dd class="${t ? '' : 'none'} ${f.type === 'number' ? '' : 'txt'}">${esc(t || '—')}</dd></div>`).join('')}</div>`
+    : '';
+  return strip + rows
     .map(([f, t]) => `<div class="dfield ${fieldSize(f)}${f.type === 'textarea' ? ' long' : ''}"><dt>${esc(f.label)}</dt><dd>${esc(t)}</dd></div>`)
     .join('');
 }

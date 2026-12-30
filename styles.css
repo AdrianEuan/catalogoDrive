@@ -372,6 +372,15 @@ dialog::backdrop { background: rgb(20 16 12 / 0.6); }
 .dfield dt { font: 500 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
 .dfield dd { margin: 0; font-size: 1.02rem; line-height: 1.5; overflow-wrap: anywhere; }
 .dfield.long dd { white-space: pre-line; }
+/* Fila de datos cortos: Acuñación · Año · Categoría */
+.d-specs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--rule); padding-bottom: 1rem; }
+.d-specs > div { display: grid; gap: 0.25rem; align-content: start; min-width: 0; padding: 0 0.85rem; }
+.d-specs > div:first-child { padding-left: 0; }
+.d-specs > div + div { border-left: 1px solid var(--rule); }
+.d-specs dt { font: 500 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
+.d-specs dd { margin: 0; font: 500 1.1rem/1.3 var(--mono); letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.d-specs dd.none { color: var(--ink-2); font-weight: 400; }
+.d-specs dd.txt { font-family: var(--sans); font-weight: 500; letter-spacing: 0; line-height: 1.35; }
 .d-empty { grid-column: 1 / -1; margin: 1rem 0; color: var(--ink-2); line-height: 1.6; }
 .ed-foot .btn.primary .ic { width: 16px; height: 16px; }
 .ed-fields .sugg { margin-top: 0.4rem; }
@@ -454,8 +463,11 @@ dialog::backdrop { background: rgb(20 16 12 / 0.6); }
   .price-tag { font-size: 12px; bottom: 8px; padding: 0.38rem 0.5rem 0.38rem 0.45rem; }
   .editor-dlg, .modal-dlg { width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; }
   .editor, .modal { border-radius: 0; height: 100%; max-height: none; box-shadow: none; }
-  .ed-fields, .ed-detail { grid-template-columns: 1fr; padding: 16px; }
-  .ed-fields .field, .ed-fields .field.third, .dfield, .dfield.third { grid-column: 1 / -1; }
+  .ed-fields { grid-template-columns: 1fr; padding: 16px; }
+  .ed-detail { padding: 16px; gap: 1rem 0.9rem; }
+  .ed-fields .field, .ed-fields .field.third, .dfield.third { grid-column: 1 / -1; }
+  .d-specs > div { padding: 0 0.6rem; }
+  .d-specs dd { font-size: 1rem; }
   .ed-head, .ed-foot { padding-left: 16px; padding-right: 16px; }
   .ed-foot .btn.ghost span { display: none; }
   h1 { font-size: 1.85rem; }
