@@ -360,8 +360,20 @@ dialog::backdrop { background: rgb(20 16 12 / 0.6); }
 .ed-head > div { display: grid; gap: 0.25rem; min-width: 0; }
 .ed-head .kicker { word-break: break-all; }
 .ed-head h2.untitled { font-style: italic; color: var(--ink-2); }
-.ed-fields { flex: 1; overflow: auto; padding: 18px 24px 24px; display: grid; grid-template-columns: 1fr 1fr; gap: 1rem 0.9rem; align-content: start; }
+.ed-fields { flex: 1; overflow: auto; padding: 18px 24px 24px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem 0.9rem; align-content: start; }
+.ed-fields .field { grid-column: span 3; }
+.ed-fields .field.third { grid-column: span 2; }
 .ed-fields .field.wide { grid-column: 1 / -1; }
+/* Detalle en texto plano */
+.ed-detail { flex: 1; overflow: auto; margin: 0; padding: 18px 24px 24px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.1rem 0.9rem; align-content: start; }
+.dfield { grid-column: span 3; display: grid; gap: 0.25rem; min-width: 0; }
+.dfield.third { grid-column: span 2; }
+.dfield.wide { grid-column: 1 / -1; }
+.dfield dt { font: 500 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--ink-2); }
+.dfield dd { margin: 0; font-size: 1.02rem; line-height: 1.5; overflow-wrap: anywhere; }
+.dfield.long dd { white-space: pre-line; }
+.d-empty { grid-column: 1 / -1; margin: 1rem 0; color: var(--ink-2); line-height: 1.6; }
+.ed-foot .btn.primary .ic { width: 16px; height: 16px; }
 .ed-fields .sugg { margin-top: 0.4rem; }
 .ed-fields .sugg .tag { font-size: 0.8rem; padding: 0.06rem 0.45rem; }
 #fld-leyenda { font: 500 1.1rem var(--serif); }
@@ -442,7 +454,8 @@ dialog::backdrop { background: rgb(20 16 12 / 0.6); }
   .price-tag { font-size: 12px; bottom: 8px; padding: 0.38rem 0.5rem 0.38rem 0.45rem; }
   .editor-dlg, .modal-dlg { width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; }
   .editor, .modal { border-radius: 0; height: 100%; max-height: none; box-shadow: none; }
-  .ed-fields { grid-template-columns: 1fr; padding: 16px; }
+  .ed-fields, .ed-detail { grid-template-columns: 1fr; padding: 16px; }
+  .ed-fields .field, .ed-fields .field.third, .dfield, .dfield.third { grid-column: 1 / -1; }
   .ed-head, .ed-foot { padding-left: 16px; padding-right: 16px; }
   .ed-foot .btn.ghost span { display: none; }
   h1 { font-size: 1.85rem; }

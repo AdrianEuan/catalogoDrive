@@ -3,16 +3,17 @@
 // Columnas que la app llena sola (van primero en la hoja de cálculo)
 export const SYSTEM_COLS = ['id_imagen', 'archivo', 'enlace', 'actualizado'];
 
-// Campos base: siempre existen y no se pueden borrar
+// Campos base: siempre existen y no se pueden borrar. Este es el orden del formulario.
+// (La clave del título sigue siendo 'leyenda' para no perder lo ya capturado en la hoja.)
+// size: 'wide' ocupa todo el ancho; 'third', un tercio (en computadora).
 export const BASE_FIELDS = [
-  { key: 'leyenda', label: 'Leyenda / título', type: 'text', base: true },
-  { key: 'descripcion', label: 'Descripción', type: 'textarea', base: true },
-  { key: 'categoria', label: 'Categoría', type: 'category', base: true },
-  { key: 'etiquetas', label: 'Etiquetas', type: 'tags', base: true },
-  { key: 'anio', label: 'Año', type: 'number', base: true },
-  { key: 'precio', label: 'Precio', type: 'money', base: true },
-  { key: 'codigo', label: 'Código / SKU', type: 'text', base: true },
-  { key: 'autor', label: 'Autor', type: 'text', base: true },
+  { key: 'leyenda', label: 'Título', type: 'text', base: true, size: 'wide' },
+  { key: 'precio', label: 'Precio', type: 'money', base: true, size: 'third' },
+  { key: 'acunacion', label: 'Acuñación', type: 'number', base: true, size: 'third' },
+  { key: 'anio', label: 'Año', type: 'number', base: true, size: 'third' },
+  { key: 'descripcion', label: 'Descripción', type: 'textarea', base: true, size: 'wide' },
+  { key: 'categoria', label: 'Categoría', type: 'category', base: true, size: 'wide' },
+  { key: 'etiquetas', label: 'Etiquetas', type: 'tags', base: true, size: 'wide' },
 ];
 
 // Tipos disponibles para campos personalizados

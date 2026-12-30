@@ -1,7 +1,7 @@
 // Modo demo: imágenes de ejemplo y datos guardados en este navegador (sin Google)
 import { downscale, load, nowStamp, save } from './util.js';
 
-const KEY = 'catalogo.demo.v1';
+const KEY = 'catalogo.demo.v2';
 
 function rnd(seed) {
   let s = seed * 9301 + 49297;
@@ -66,7 +66,7 @@ const SEED = [
 function seed() {
   const images = [];
   const records = {};
-  SEED.forEach(([kind, leyenda, descripcion, etiquetas, anio, precio, autor], i) => {
+  SEED.forEach(([kind, leyenda, descripcion, etiquetas, anio, precio], i) => {
     const id = `demo-${String(i + 1).padStart(3, '0')}`;
     const name = `IMG_${String(1001 + i)}.jpg`;
     images.push({ id, name, kind, hue: [18, 34, 48, 88, 150, 196, 210, 352][i % 8] + (i % 3) * 6, createdTime: new Date(2024, 0, 1 + i * 9).toISOString() });
@@ -75,7 +75,7 @@ function seed() {
       records[id] = {
         id_imagen: id, archivo: name, enlace: '', actualizado: nowStamp(),
         leyenda, descripcion, categoria: kind, etiquetas, anio, precio,
-        codigo: `CAT-${String(100 + i)}`, autor,
+        acunacion: 1000 * (3 + ((i * 7) % 11)),
         tecnica: /acuarela/.test(etiquetas) ? 'Acuarela' : /acrílico/.test(etiquetas) ? 'Acrílico' : /fotografía/.test(etiquetas) ? 'Fotografía' : 'Óleo',
         enmarcado: i % 3 ? 'Sí' : 'No',
       };

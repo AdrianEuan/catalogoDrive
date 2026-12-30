@@ -4,7 +4,8 @@ App instalable (PWA) para catalogar las imágenes de una carpeta de Google Drive
 Funciona en **Windows, Linux y Android** (y también en Mac/iPhone).
 
 - Lee las imágenes directamente de una carpeta de tu Google Drive.
-- Cada imagen tiene una **ficha**: leyenda, descripción, categoría, etiquetas, año, precio, código, autor y los **campos que tú agregues**.
+- Cada imagen tiene una **ficha**: título, precio, acuñación, año, descripción, categoría, etiquetas y los **campos que tú agregues**. Al abrirla se ve el detalle en texto; el botón **Editar** abre el formulario.
+  (En la hoja, el título se guarda en la columna `leyenda`. Las columnas antiguas `codigo` y `autor` se conservan, pero la app ya no las muestra.)
 - La información se guarda en una **hoja de Google Sheets** dentro de la misma carpeta
   (`Catálogo - datos (no borrar)`). Cada fila está ligada a su imagen por el **ID de Drive**,
   así que aunque cambies el nombre del archivo no se pierde la relación.

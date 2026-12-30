@@ -19,6 +19,7 @@ const ICON = {
   sun: I('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
   moon: I('<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>'),
   auto: I('<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>'),
+  pencil: I('<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="m13.5 6.5 4 4"/>'),
   expand: I('<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>'),
   trash: I('<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>'),
   filter: I('<path d="M3 5h18l-7 8v6l-4-2v-4z"/>'),
@@ -52,7 +53,8 @@ function emptyFilters() {
   return { status: 'all', categoria: '', tags: [], yearMin: '', yearMax: '', priceMin: '', priceMax: '', extra: {} };
 }
 
-const allFields = () => [...BASE_FIELDS, ...S.custom];
+const BASE_KEYS = new Set(BASE_FIELDS.map((f) => f.key));
+const allFields = () => [...BASE_FIELDS, ...S.custom.filter((f) => !BASE_KEYS.has(f.key))];
 const recOf = (img) => S.records.get(img.id) || {};
 const hasInfo = (r) => allFields().some((f) => String(r[f.key] ?? '').trim() !== '');
 // El Client ID publicado (variable de GitHub) tiene prioridad; si no hay, el que se pegó a mano
@@ -333,7 +335,7 @@ function renderCatalog() {
   <div class="shell">
     <header class="topbar">
       <div class="brand"><img class="brand-ic" src="icons/icon.svg" alt=""><div><b>Catálogo</b><small>${esc(b.label)}</small></div></div>
-      <label class="search">${ICON.search}<input id="q" type="search" placeholder="Buscar por leyenda, descripción, etiqueta…" value="${esc(S.q)}" autocomplete="off"></label>
+      <label class="search">${ICON.search}<input id="q" type="search" placeholder="Buscar por título, descripción, etiqueta…" value="${esc(S.q)}" autocomplete="off"></label>
       <div class="top-actions">
         <button class="btn primary" id="btn-add" title="Agregar imágenes">${ICON.plus}<span>Agregar</span></button>
         <button class="icon-btn" id="btn-sync" title="Sincronizar con Drive">${ICON.sync}</button>
@@ -352,7 +354,7 @@ function renderCatalog() {
           <label class="sort"><span class="muted">Ordenar</span>
             <select id="sort">
               <option value="nombre">Nombre de archivo</option>
-              <option value="leyenda">Leyenda</option>
+              <option value="leyenda">Título</option>
               <option value="anio_desc">Año (reciente primero)</option>
               <option value="anio_asc">Año (antiguo primero)</option>
               <option value="precio_asc">Precio (menor a mayor)</option>
@@ -551,7 +553,7 @@ function renderGrid() {
       const info = hasInfo(r);
       const title = String(r.leyenda ?? '').trim();
       // Línea de ficha: código · categoría · año (o el nombre del archivo si aún no tiene datos)
-      const sub = [r.codigo, r.categoria, r.anio].filter((x) => String(x ?? '').trim()).join(' · ') || img.name;
+      const sub = [r.categoria, r.anio].filter((x) => String(x ?? '').trim()).join(' · ') || img.name;
       const price = fmtMoney(r.precio);
       return `<button class="card" data-i="${i}" title="${esc(title || img.name)}">
         <div class="thumb"><img data-id="${esc(img.id)}" alt="${esc(title || img.name)}">${info ? '' : '<span class="todo">Sin capturar</span>'}${price ? `<span class="price-tag">${esc(price)}</span>` : ''}</div>
@@ -609,7 +611,7 @@ async function uploadFiles(files) {
   renderGrid();
   if (last && files.length === 1) {
     toast('Imagen agregada. Captura su información.', 'ok');
-    openEditor([last], 0);
+    openEditor([last], 0, true);
   } else if (last) {
     toast(`${files.length} imágenes agregadas`, 'ok');
   }
@@ -657,12 +659,40 @@ function fieldInput(f, value, ctx) {
     default:
       input = `<input ${common} type="text" value="${esc(v)}">`;
   }
-  const wide = f.type === 'textarea' || f.type === 'tags' || f.key === 'leyenda';
-  return `<label class="field ${wide ? 'wide' : ''}" for="${id}"><span>${esc(f.label)}</span>${input}</label>`;
+  return `<label class="field ${fieldSize(f)}" for="${id}"><span>${esc(f.label)}</span>${input}</label>`;
 }
 
-function openEditor(list, i) {
-  S.editor = { list, i, dirty: false };
+function fieldSize(f) {
+  if (f.size) return f.size;
+  return f.type === 'textarea' || f.type === 'tags' ? 'wide' : '';
+}
+
+// Valor de un campo como texto para la vista de detalle
+function fieldText(f, v) {
+  const t = String(v ?? '').trim();
+  if (!t) return '';
+  if (f.type === 'money') return fmtMoney(v);
+  if (f.key === 'acunacion' && Number.isFinite(num(v))) return num(v).toLocaleString('es-MX');
+  if (f.type === 'tags') return parseTags(t).join(', ');
+  return t;
+}
+
+// Detalle en texto plano (el título y el precio ya van en la cabecera)
+function detailHtml(r) {
+  const rows = allFields()
+    .filter((f) => f.key !== 'leyenda' && f.key !== 'precio')
+    .map((f) => [f, fieldText(f, r[f.key])])
+    .filter(([, t]) => t);
+  if (!rows.length) {
+    return `<p class="d-empty">Esta imagen aún no tiene información capturada.<br>Toca <b>Editar</b> para agregarla.</p>`;
+  }
+  return rows
+    .map(([f, t]) => `<div class="dfield ${fieldSize(f)}${f.type === 'textarea' ? ' long' : ''}"><dt>${esc(f.label)}</dt><dd>${esc(t)}</dd></div>`)
+    .join('');
+}
+
+function openEditor(list, i, edit = false) {
+  S.editor = { list, i, dirty: false, edit };
   const dlg = $('#editor');
   if (!dlg.open) dlg.showModal();
   dlg.oncancel = (e) => {
@@ -681,7 +711,7 @@ function closeEditor() {
 }
 
 function renderEditor() {
-  const { list, i } = S.editor;
+  const { list, i, edit } = S.editor;
   const img = list[i];
   const r = recOf(img);
   const link = S.backend.link(img);
@@ -691,7 +721,7 @@ function renderEditor() {
   };
   const dlg = $('#editor');
   dlg.innerHTML = `
-    <form class="editor" id="ed-form" autocomplete="off">
+    <form class="editor ${edit ? 'is-edit' : 'is-view'}" id="ed-form" autocomplete="off">
       <div class="ed-media">
         <img id="ed-img" alt="" title="Ver en grande">
         <button type="button" class="icon-btn ed-zoom" id="ed-zoom" title="Ver en grande">${ICON.expand}</button>
@@ -704,27 +734,33 @@ function renderEditor() {
       <div class="ed-side">
         <header class="ed-head">
           <div>
-            <p class="kicker">Ficha · ${esc(img.name)}</p>
+            <p class="kicker">${edit ? 'Editando' : 'Ficha'} · ${esc(img.name)}</p>
             <h2 id="ed-title" class="${r.leyenda ? '' : 'untitled'}">${esc(r.leyenda || 'Sin título')}</h2>
             <p class="ed-price ${fmtMoney(r.precio) ? '' : 'none'}" id="ed-price">${esc(fmtMoney(r.precio) || 'Sin precio')}</p>
             <p class="kicker" id="ed-upd" ${r.actualizado ? '' : 'hidden'}>Actualizado ${esc(r.actualizado || '')}</p>
           </div>
           <button type="button" class="icon-btn" id="ed-close" title="Cerrar">${ICON.x}</button>
         </header>
-        <div class="ed-fields">
-          ${allFields().map((f) => fieldInput(f, r[f.key], ctx)).join('')}
-          <datalist id="dl-cat">${ctx.cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
-        </div>
-        <footer class="ed-foot">
-          <div class="row gap">
-            <button type="button" class="btn ghost danger" id="ed-del" title="Borrar imagen">${ICON.trash}<span>Borrar</span></button>
-            ${link ? `<a class="btn ghost" href="${esc(link)}" target="_blank" rel="noopener" title="Ver en Drive">${ICON.ext}<span>Ver en Drive</span></a>` : ''}
-          </div>
-          <div class="row gap">
-            <button type="submit" class="btn" id="ed-save">Guardar</button>
-            <button type="button" class="btn primary" id="ed-save-next" ${i === list.length - 1 ? 'disabled' : ''}>Guardar y siguiente</button>
-          </div>
-        </footer>
+        ${edit
+          ? `<div class="ed-fields">
+              ${allFields().map((f) => fieldInput(f, r[f.key], ctx)).join('')}
+              <datalist id="dl-cat">${ctx.cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+            </div>
+            <footer class="ed-foot">
+              <button type="button" class="btn ghost" id="ed-cancel">Cancelar</button>
+              <div class="row gap">
+                <button type="submit" class="btn" id="ed-save">Guardar</button>
+                <button type="button" class="btn primary" id="ed-save-next" ${i === list.length - 1 ? 'disabled' : ''}>Guardar y siguiente</button>
+              </div>
+            </footer>`
+          : `<dl class="ed-detail">${detailHtml(r)}</dl>
+            <footer class="ed-foot">
+              <div class="row gap">
+                <button type="button" class="btn ghost danger" id="ed-del" title="Borrar imagen">${ICON.trash}<span>Borrar</span></button>
+                ${link ? `<a class="btn ghost" href="${esc(link)}" target="_blank" rel="noopener" title="Ver en Drive">${ICON.ext}<span>Ver en Drive</span></a>` : ''}
+              </div>
+              <button type="button" class="btn primary" id="ed-edit">${ICON.pencil}<span>Editar</span></button>
+            </footer>`}
       </div>
     </form>`;
 
@@ -763,19 +799,39 @@ function renderEditor() {
     S.editor.dirty = false;
     renderEditor();
   };
+  // Cambiar entre ver el detalle y editarlo
+  const setMode = (toEdit) => {
+    if (!toEdit && S.editor.dirty && !confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
+    S.editor.edit = toEdit;
+    S.editor.dirty = false;
+    renderEditor();
+  };
   $('#ed-prev').onclick = () => go(-1, false);
   $('#ed-next').onclick = () => go(1, false);
   $('#ed-close').onclick = closeEditor;
-  $('#ed-del').onclick = () => deleteImage(img);
+  form.onsubmit = (e) => e.preventDefault();
+  dlg.onkeydown = null;
+
+  if (!edit) {
+    $('#ed-del').onclick = () => deleteImage(img);
+    $('#ed-edit').onclick = () => setMode(true);
+    return;
+  }
+
+  $('#ed-cancel').onclick = () => setMode(false);
   $('#ed-save-next').onclick = () => go(1, true);
-  form.onsubmit = async (e) => {
+  // Guardar: vuelve al detalle ya con lo nuevo
+  const saveAndView = async () => {
+    if (await saveEditor()) setMode(false);
+  };
+  form.onsubmit = (e) => {
     e.preventDefault();
-    await saveEditor();
+    saveAndView();
   };
   dlg.onkeydown = (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
       e.preventDefault();
-      saveEditor();
+      saveAndView();
     }
   };
   // En teléfonos no enfocamos solo, para que no se abra el teclado
