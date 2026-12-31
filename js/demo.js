@@ -148,9 +148,10 @@ export class DemoBackend {
     delete this.data.records[img.id];
     this.persist();
   }
-  async saveRecord(rec) {
+  async saveRecord(rec, fieldKeys, prevId) {
     const clean = { ...rec };
     delete clean._row;
+    if (prevId && prevId !== rec.id_imagen) delete this.data.records[prevId];
     this.data.records[rec.id_imagen] = clean;
     this.persist();
     return { ...clean };

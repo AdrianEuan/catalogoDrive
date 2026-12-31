@@ -108,3 +108,116 @@ export const csvCell = (v) => {
   const s = String(v ?? '');
   return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
+
+export function fmtBytes(n) {
+  if (!Number.isFinite(n)) return '';
+  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
+  return `${(n / 1024 / 1024).toFixed(1).replace('.0', '')} MB`;
+}
+
+// Aviso que se queda en pantalla mientras dura una tarea (por ejemplo, subir fotos)
+export function busyToast(msg) {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast busy';
+  el.textContent = msg;
+  box?.appendChild(el);
+  return {
+    set: (m) => (el.textContent = m),
+    done: () => {
+      el.classList.add('out');
+      setTimeout(() => el.remove(), 400);
+    },
+  };
+}
+
+// ---------- Compresión de fotos ----------
+// Se hace en el dispositivo antes de subir. Las fotos de celular (4000 px, 3–8 MB) quedan en
+// unos cientos de KB y se ven igual en pantalla. La orientación de la foto se respeta.
+export const COMPRESS = {
+  alta: { max: 2560, q: 0.86, label: 'Alta calidad', hint: 'Hasta 2560 px por lado. Se ve igual en pantalla y pesa entre 5 y 10 veces menos.' },
+  ligera: { max: 1600, q: 0.8, label: 'Ligera', hint: 'Hasta 1600 px por lado. Ocupa lo mínimo; buena para ver en celular.' },
+  original: { label: 'Original', hint: 'Las fotos se suben tal cual, sin cambios.' },
+};
+
+async function decodeImage(file) {
+  if ('createImageBitmap' in window) {
+    try {
+      return await createImageBitmap(file, { imageOrientation: 'from-image' });
+    } catch {}
+  }
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(im);
+    };
+    im.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('No se pudo leer la imagen'));
+    };
+    im.src = url;
+  });
+}
+
+// ¿La imagen tiene partes transparentes? (al pasarla a JPEG se perderían)
+function hasAlpha(src) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 48;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(src, 0, 0, 48, 48);
+  const d = ctx.getImageData(0, 0, 48, 48).data;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 250) return true;
+  return false;
+}
+
+// Devuelve un File JPEG más ligero, o el original si no conviene comprimirlo
+// (formato no compatible, transparencia, o si el resultado no pesa menos).
+export async function compressImage(file, level = 'alta') {
+  const opt = COMPRESS[level];
+  if (!opt?.max || !/^image\/(jpeg|png|webp|bmp)$/i.test(file.type)) return file;
+  let src;
+  try {
+    src = await decodeImage(file);
+  } catch {
+    return file;
+  }
+  try {
+    const w0 = src.naturalWidth || src.width;
+    const h0 = src.naturalHeight || src.height;
+    if (!w0 || !h0) return file;
+    if (file.type !== 'image/jpeg' && hasAlpha(src)) return file;
+    const k = Math.min(1, opt.max / Math.max(w0, h0));
+    const w = Math.round(w0 * k);
+    const h = Math.round(h0 * k);
+
+    // Reducir por mitades para que quede nítida (un solo salto grande la deja con "escalones")
+    let cur = src, cw = w0, ch = h0;
+    while (cw / 2 >= w * 1.05) {
+      const c = document.createElement('canvas');
+      c.width = Math.round(cw / 2);
+      c.height = Math.round(ch / 2);
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(cur, 0, 0, c.width, c.height);
+      cur = c;
+      cw = c.width;
+      ch = c.height;
+    }
+    const out = document.createElement('canvas');
+    out.width = w;
+    out.height = h;
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(cur, 0, 0, w, h);
+    const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', opt.q));
+    if (!blob || blob.size >= file.size) return file;
+    const name = (file.name || `foto_${Date.now()}`).replace(/\.[^.]+$/, '') + '.jpg';
+    return new File([blob], name, { type: 'image/jpeg', lastModified: file.lastModified || Date.now() });
+  } finally {
+    src.close?.();
+  }
+}

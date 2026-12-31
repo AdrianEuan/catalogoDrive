@@ -1,7 +1,8 @@
-import { $, $$, csvCell, debounce, download, esc, fmtMoney, load, norm, nowStamp, num, parseTags, save, slug, toast } from './util.js';
+import { $, $$, busyToast, COMPRESS, compressImage, csvCell, debounce, download, esc, fmtBytes, fmtMoney, load, norm, nowStamp, num, parseTags, save, slug, toast } from './util.js';
 import { BASE_FIELDS, FIELD_TYPES, RESERVED_KEYS, SYSTEM_COLS } from './fields.js';
 import { DemoBackend } from './demo.js';
 import { DriveBackend, GoogleAuth, SHEET_NAME } from './drive.js';
+import { cameraSupported, openCamera } from './camera.js';
 
 // ---------- Iconos ----------
 const I = (d, cls = '') =>
@@ -29,6 +30,11 @@ const ICON = {
   vphotos: I('<rect x="2" y="2" width="6" height="6"/><rect x="9" y="2" width="6" height="6"/><rect x="16" y="2" width="6" height="6"/><rect x="2" y="9" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/><rect x="16" y="9" width="6" height="6"/><rect x="2" y="16" width="6" height="6"/><rect x="9" y="16" width="6" height="6"/><rect x="16" y="16" width="6" height="6"/>'),
   image: I('<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>'),
   download: I('<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>'),
+  camera: I('<path d="M3 8a2 2 0 0 1 2-2h2.5l1.5-2h6l1.5 2H19a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="13" r="3.5"/>'),
+  photos: I('<rect x="7" y="7" width="14" height="14" rx="1.5"/><path d="M17 3H5a2 2 0 0 0-2 2v12"/>'),
+  star: I('<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>'),
+  flip: I('<path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/>'),
+  torch: I('<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>'),
   logo: I('<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'),
 };
 
@@ -42,7 +48,8 @@ const persistSettings = () => save(SETTINGS_KEY, settings);
 const S = {
   auth: null,
   backend: null,
-  images: [],
+  files: new Map(), // todas las imágenes de la carpeta (portadas y fotos adicionales), por id
+  images: [], // una por ficha: la portada
   records: new Map(),
   custom: [],
   q: '',
@@ -50,6 +57,7 @@ const S = {
   sort: load(UI_KEY, {}).sort || 'nombre',
   view: load(UI_KEY, {}).view || 'grid', // grid | list | photos
   size: load(UI_KEY, {}).size || 'm', // s | m | l
+  compress: load(UI_KEY, {}).compress || 'alta', // alta | ligera | original
   list: [],
   editor: null, // { list, i, dirty }
 };
@@ -62,6 +70,23 @@ const BASE_KEYS = new Set(BASE_FIELDS.map((f) => f.key));
 const allFields = () => [...BASE_FIELDS, ...S.custom.filter((f) => !BASE_KEYS.has(f.key))];
 const recOf = (img) => S.records.get(img.id) || {};
 const hasInfo = (r) => allFields().some((f) => String(r[f.key] ?? '').trim() !== '');
+
+// ---------- Varias fotos por ficha ----------
+// La ficha se guarda con el id de su portada; las demás fotos van en la columna fotos_extra.
+const extraIds = (r) => String(r?.fotos_extra ?? '').split(/[\s,;]+/).filter(Boolean);
+// Fotos de la ficha, empezando por la portada (solo las que siguen en la carpeta)
+const photosOf = (img) => [
+  img,
+  ...extraIds(recOf(img)).map((id) => S.files.get(id)).filter((f) => f && f.id !== img.id),
+];
+// Las fotos adicionales no aparecen como fichas propias en el catálogo
+function partition() {
+  const extra = new Set();
+  for (const [id, r] of S.records) {
+    if (S.files.has(id)) extraIds(r).forEach((x) => x !== id && extra.add(x));
+  }
+  S.images = [...S.files.values()].filter((f) => !extra.has(f.id));
+}
 // El Client ID publicado (variable de GitHub) tiene prioridad; si no hay, el que se pegó a mano
 const fixedClientId = () => (window.CATALOGO_CONFIG?.clientId || '').trim();
 const configClientId = () => fixedClientId() || settings.clientId || '';
@@ -264,9 +289,10 @@ function openDrive() {
 
 async function loadAll() {
   const [images, cat] = await Promise.all([S.backend.listImages(), S.backend.loadCatalog()]);
-  S.images = images;
+  S.files = new Map(images.map((f) => [f.id, f]));
   S.records = cat.records;
   S.custom = cat.fields;
+  partition();
 }
 
 async function loadAndRender(msg) {
@@ -347,7 +373,6 @@ function renderCatalog() {
         <button class="icon-btn" id="btn-fields" title="Campos">${ICON.fields}</button>
         <button class="icon-btn" id="btn-settings" title="Ajustes">${ICON.gear}</button>
       </div>
-      <input type="file" id="file" accept="image/*" multiple hidden>
     </header>
     <div class="body">
       <aside class="filters" id="filters"></aside>
@@ -382,8 +407,7 @@ function renderCatalog() {
   $('#q').addEventListener('input', debounce((e) => { S.q = e.target.value; renderGrid(); }, 150));
   $('#sort').onchange = (e) => { S.sort = e.target.value; saveUi(); renderGrid(); };
   $('#btn-view').onclick = openViewMenu;
-  $('#btn-add').onclick = () => $('#file').click();
-  $('#file').onchange = (e) => uploadFiles([...e.target.files]).finally(() => (e.target.value = ''));
+  $('#btn-add').onclick = addNew;
   $('#btn-sync').onclick = sync;
   $('#btn-fields').onclick = openFields;
   $('#btn-settings').onclick = openSettings;
@@ -546,7 +570,7 @@ const VIEWS = {
 const SIZES = { s: 'Chica', m: 'Mediana', l: 'Grande' };
 
 function saveUi() {
-  save(UI_KEY, { sort: S.sort, view: S.view, size: S.size });
+  save(UI_KEY, { sort: S.sort, view: S.view, size: S.size, compress: S.compress });
 }
 
 function cardHtml(img, i) {
@@ -557,17 +581,19 @@ function cardHtml(img, i) {
   const price = fmtMoney(r.precio);
   const line = [r.anio, r.categoria].map((x) => String(x ?? '').trim()).filter(Boolean).join(' · ');
   const titleHtml = `<span class="title ${title ? '' : 'untitled'}">${esc(title || 'Sin título')}</span>`;
+  const n = photosOf(img).length;
+  const nph = n > 1 ? `<span class="nphotos" title="${n} fotos">${ICON.photos}${n}</span>` : '';
 
   if (S.view === 'photos') {
     return `<button class="card" data-i="${i}" title="${alt}" aria-label="${alt}">
-      <div class="thumb"><img data-id="${esc(img.id)}" alt="${alt}"></div>
+      <div class="thumb"><img data-id="${esc(img.id)}" alt="${alt}">${nph}</div>
     </button>`;
   }
   if (S.view === 'list') {
     const ac = num(r.acunacion);
     const extra = Number.isFinite(ac) && String(r.acunacion ?? '').trim() !== '' ? `Acuñación ${ac.toLocaleString('es-MX')}` : '';
     return `<button class="card" data-i="${i}" title="${alt}">
-      <div class="thumb"><img data-id="${esc(img.id)}" alt="${alt}"></div>
+      <div class="thumb"><img data-id="${esc(img.id)}" alt="${alt}">${nph}</div>
       <div class="meta">
         ${titleHtml}
         <div class="sub">${esc(line || (info ? '' : img.name))}</div>
@@ -577,7 +603,7 @@ function cardHtml(img, i) {
     </button>`;
   }
   return `<button class="card" data-i="${i}" title="${alt}">
-    <div class="thumb"><img data-id="${esc(img.id)}" alt="${alt}">${info ? '' : '<span class="todo">Sin capturar</span>'}${price ? `<span class="price-tag">${esc(price)}</span>` : ''}</div>
+    <div class="thumb"><img data-id="${esc(img.id)}" alt="${alt}">${info ? '' : '<span class="todo">Sin capturar</span>'}${price ? `<span class="price-tag">${esc(price)}</span>` : ''}${nph}</div>
     <div class="meta">
       <div class="title-row">${titleHtml}</div>
       <div class="sub">${esc(line || img.name)}</div>
@@ -654,7 +680,7 @@ function renderGrid() {
 }
 
 async function loadThumb(el, size = 400) {
-  const img = S.images.find((i) => i.id === el.dataset.id);
+  const img = S.files.get(el.dataset.id);
   if (!img) return;
   el.onload = () => el.classList.add('ready');
   el.onerror = async () => {
@@ -668,27 +694,150 @@ async function loadThumb(el, size = 400) {
   }
 }
 
-// ---------- Subir imágenes ----------
-async function uploadFiles(files) {
+// ---------- Agregar fotos ----------
+// Menú: tomar fotos con la cámara de la app o elegir archivos. Devuelve 'camera' | 'files' | null.
+function chooseSource(title) {
+  if (!cameraSupported()) return Promise.resolve('files');
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'sheet-dlg';
+    dlg.innerHTML = `<div class="sheet">
+      <div class="sheet-head"><h3>${esc(title)}</h3><button type="button" class="icon-btn" data-close title="Cerrar">${ICON.x}</button></div>
+      <div class="opts two">
+        <button type="button" class="opt" data-src="camera">${ICON.camera}<span>Tomar fotos</span></button>
+        <button type="button" class="opt" data-src="files">${ICON.image}<span>Elegir archivos</span></button>
+      </div>
+      <p class="muted small">Con <b>Tomar fotos</b> las fotos van directo al catálogo; no se guardan en el teléfono.</p>
+    </div>`;
+    let value = null;
+    dlg.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-src]');
+      if (b) value = b.dataset.src;
+      if (b || e.target === dlg || e.target.closest('[data-close]')) dlg.close();
+    });
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(value); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+  });
+}
+
+function pickFiles(capture = false) {
+  return new Promise((resolve) => {
+    const inp = document.createElement('input');
+    inp.type = 'file';
+    inp.accept = 'image/*';
+    inp.multiple = !capture;
+    if (capture) inp.capture = 'environment';
+    inp.onchange = () => resolve([...inp.files]);
+    inp.oncancel = () => resolve([]);
+    inp.click();
+  });
+}
+
+async function getPhotos(title) {
+  const src = await chooseSource(title);
+  if (src === 'camera') {
+    return openCamera({ title, icons: ICON, fallback: () => pickFiles(true) });
+  }
+  if (src === 'files') return pickFiles();
+  return [];
+}
+
+// Comprime y sube las fotos. Devuelve las que se subieron.
+async function uploadMany(files) {
+  const out = [];
+  let before = 0;
+  let after = 0;
+  const busy = busyToast('Preparando fotos…');
+  try {
+    for (const [i, file] of files.entries()) {
+      const tag = files.length > 1 ? ` ${i + 1} de ${files.length}` : '';
+      try {
+        busy.set(`Comprimiendo foto${tag}…`);
+        const small = await compressImage(file, S.compress);
+        busy.set(`Subiendo foto${tag} (${fmtBytes(small.size)})…`);
+        const up = await S.backend.upload(small);
+        before += file.size;
+        after += small.size;
+        S.files.set(up.id, up);
+        out.push(up);
+      } catch (e) {
+        toast(`No se pudo subir ${file.name || 'la foto'}: ${e.message}`, 'error', 6000);
+      }
+    }
+  } finally {
+    busy.done();
+  }
+  if (out.length && after < before * 0.9) {
+    toast(`Fotos comprimidas: ${fmtBytes(before)} → ${fmtBytes(after)}`, 'ok', 3500);
+  }
+  return out;
+}
+
+// Guarda solo algunos datos de la ficha (por ejemplo, sus fotos) sin tocar lo demás.
+// prevId: id de la portada anterior, si la portada cambió.
+async function patchRecord(img, patch, prevId) {
+  const prev = S.records.get(prevId || img.id) || {};
+  const rec = { ...prev, ...patch, id_imagen: img.id, archivo: img.name, enlace: S.backend.link(img) || '' };
+  const saved = await S.backend.saveRecord(rec, allFields().map((f) => f.key), prevId);
+  if (prevId && prevId !== img.id) S.records.delete(prevId);
+  S.records.set(img.id, saved);
+  return saved;
+}
+
+// Cambia una imagen por otra en todas las listas (cuando cambia la portada)
+function replaceImg(oldImg, newImg) {
+  for (const arr of new Set([S.images, S.list, S.editor?.list].filter(Boolean))) {
+    const k = arr.indexOf(oldImg);
+    if (k >= 0) arr[k] = newImg;
+  }
+  if (S.editor?.fresh === oldImg.id) S.editor.fresh = newImg.id;
+}
+
+// Botón Agregar: fichas nuevas
+async function addNew() {
+  const files = await getPhotos('Agregar fotos');
   if (!files.length) return;
-  let last = null;
-  for (const [i, file] of files.entries()) {
-    toast(`Subiendo ${i + 1} de ${files.length}: ${file.name}`, 'info', 2000);
+  let together = true;
+  if (files.length > 1) {
+    const c = await ask({
+      title: `${files.length} fotos`,
+      text: '¿Son de la misma pieza (por ejemplo, frente y reverso) o de piezas distintas?',
+      buttons: [
+        { id: 'one', label: 'Una ficha con todas las fotos', kind: 'primary' },
+        { id: 'many', label: `Una ficha por foto (${files.length} fichas)` },
+        { id: 'cancel', label: 'Cancelar' },
+      ],
+      cancel: 'cancel',
+    });
+    if (c === 'cancel') return;
+    together = c === 'one';
+  }
+  const up = await uploadMany(files);
+  if (!up.length) return;
+
+  if (!together) {
+    S.images.push(...up);
+    renderFilters();
+    renderGrid();
+    toast(up.length === 1 ? 'Imagen agregada' : `${up.length} fichas agregadas`, 'ok');
+    return;
+  }
+  const [main, ...rest] = up;
+  S.images.push(main);
+  if (rest.length) {
     try {
-      last = await S.backend.upload(file);
-      S.images.push(last);
+      await patchRecord(main, { fotos_extra: rest.map((x) => x.id).join(', ') });
     } catch (e) {
-      toast(`No se pudo subir ${file.name}: ${e.message}`, 'error', 6000);
+      // No se pudieron ligar: quedan como fichas separadas
+      S.images.push(...rest);
+      toast(`Las fotos se subieron, pero no se pudieron juntar en una ficha: ${e.message}`, 'error', 7000);
     }
   }
   renderFilters();
   renderGrid();
-  if (last && files.length === 1) {
-    toast('Imagen agregada. Captura su información.', 'ok');
-    openEditor([last], 0, true, last.id);
-  } else if (last) {
-    toast(`${files.length} imágenes agregadas`, 'ok');
-  }
+  toast(up.length > 1 ? `Ficha nueva con ${up.length} fotos. Captura su información.` : 'Imagen agregada. Captura su información.', 'ok');
+  openEditor([main], 0, true, main.id);
 }
 
 // ---------- Editor de información ----------
@@ -782,7 +931,7 @@ function detailHtml(r) {
 
 // fresh: id de la imagen recién agregada (para preguntar si se queda sin información)
 function openEditor(list, i, edit = false, fresh = null) {
-  S.editor = { list, i, dirty: false, edit, fresh };
+  S.editor = { list, i, p: 0, dirty: false, edit, fresh };
   const dlg = $('#editor');
   if (!dlg.open) dlg.showModal();
   dlg.oncancel = (e) => {
@@ -804,7 +953,7 @@ async function closeEditor() {
         : 'La imagen ya se agregó, pero no capturaste ningún dato. ¿Qué quieres hacer?',
       buttons: [
         { id: 'keep', label: 'Guardar imagen y llenar después' },
-        { id: 'delete', label: 'Eliminar imagen', kind: 'danger' },
+        { id: 'delete', label: photosOf(img).length > 1 ? `Eliminar la ficha y sus ${photosOf(img).length} fotos` : 'Eliminar imagen', kind: 'danger' },
         { id: 'stay', label: 'Seguir capturando', kind: 'primary' },
       ],
       cancel: 'stay',
@@ -837,15 +986,7 @@ function renderEditor() {
   const dlg = $('#editor');
   dlg.innerHTML = `
     <form class="editor ${edit ? 'is-edit' : 'is-view'}" id="ed-form" autocomplete="off">
-      <div class="ed-media">
-        <img id="ed-img" alt="" title="Ver en grande">
-        <button type="button" class="icon-btn ed-zoom" id="ed-zoom" title="Ver en grande">${ICON.expand}</button>
-        <div class="ed-nav">
-          <button type="button" class="icon-btn" id="ed-prev" ${i === 0 ? 'disabled' : ''} title="Anterior">${ICON.left}</button>
-          <span>${i + 1} / ${list.length}</span>
-          <button type="button" class="icon-btn" id="ed-next" ${i === list.length - 1 ? 'disabled' : ''} title="Siguiente">${ICON.right}</button>
-        </div>
-      </div>
+      <div class="ed-media" id="ed-media"></div>
       <div class="ed-side">
         <header class="ed-head">
           <div>
@@ -881,13 +1022,7 @@ function renderEditor() {
       </div>
     </form>`;
 
-  // Imagen: primero la miniatura, luego una versión grande
-  const el = $('#ed-img');
-  el.dataset.id = img.id;
-  loadThumb(el, 1600);
-  // Tocar la foto la abre en grande dentro de la app (sin ir a Drive)
-  el.onclick = () => openViewer(img, el.src);
-  $('#ed-zoom').onclick = () => openViewer(img, el.src);
+  renderMedia();
 
   const form = $('#ed-form');
   form.addEventListener('input', (e) => {
@@ -913,6 +1048,7 @@ function renderEditor() {
     if (saveFirst && !(await saveEditor())) return;
     if (!saveFirst && S.editor.dirty && !confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
     S.editor.i += delta;
+    S.editor.p = 0;
     S.editor.dirty = false;
     renderEditor();
   };
@@ -924,8 +1060,7 @@ function renderEditor() {
     S.editor.dirty = false;
     renderEditor();
   };
-  $('#ed-prev').onclick = () => go(-1, false);
-  $('#ed-next').onclick = () => go(1, false);
+  S.editor.go = go;
   $('#ed-close').onclick = closeEditor;
   form.onsubmit = (e) => e.preventDefault();
   dlg.onkeydown = null;
@@ -956,6 +1091,138 @@ function renderEditor() {
   if (!matchMedia('(pointer: coarse)').matches) {
     setTimeout(() => $('.ed-fields input, .ed-fields textarea')?.focus({ preventScroll: true }), 50);
   }
+}
+
+// Foto grande de la ficha, tira de miniaturas y (al editar) botones para manejar las fotos.
+// Se dibuja por separado para no perder lo que se está escribiendo en el formulario.
+function renderMedia() {
+  const ed = S.editor;
+  const box = $('#ed-media');
+  if (!ed || !box) return;
+  const { list, i, edit } = ed;
+  const img = list[i];
+  const photos = photosOf(img);
+  ed.p = Math.min(ed.p, photos.length - 1);
+  const cur = photos[ed.p];
+  const strip = photos.length > 1 || edit;
+  box.closest('.editor').classList.toggle('has-strip', strip);
+
+  box.innerHTML = `
+    <div class="ed-stage">
+      <img id="ed-img" alt="" title="Ver en grande">
+      <button type="button" class="icon-btn ed-zoom" id="ed-zoom" title="Ver en grande">${ICON.expand}</button>
+      ${edit ? `<div class="ed-ph-actions">
+        ${ed.p > 0 ? `<button type="button" class="ph-act" id="ph-cover" title="Mostrar esta foto en el catálogo">${ICON.star}<span>Usar de portada</span></button>` : photos.length > 1 ? `<span class="ph-act static">${ICON.star}<span>Portada</span></span>` : ''}
+        ${photos.length > 1 ? `<button type="button" class="ph-act danger" id="ph-del" title="Quitar esta foto de la ficha">${ICON.trash}<span>Quitar</span></button>` : ''}
+      </div>` : ''}
+      ${photos.length > 1 ? `<span class="ed-pcount">${ed.p + 1} / ${photos.length} fotos</span>` : ''}
+      <div class="ed-nav" ${list.length > 1 ? '' : 'hidden'}>
+        <button type="button" class="icon-btn" id="ed-prev" ${i === 0 ? 'disabled' : ''} title="Ficha anterior">${ICON.left}</button>
+        <span>${i + 1} / ${list.length}</span>
+        <button type="button" class="icon-btn" id="ed-next" ${i === list.length - 1 ? 'disabled' : ''} title="Ficha siguiente">${ICON.right}</button>
+      </div>
+    </div>
+    ${strip ? `<div class="ed-strip" role="list">
+      ${photos.map((ph, k) => `<button type="button" class="ph ${k === ed.p ? 'on' : ''}" data-p="${k}" role="listitem" title="Foto ${k + 1}${k === 0 ? ' (portada)' : ''}"><img data-id="${esc(ph.id)}" alt="">${k === 0 && photos.length > 1 ? '<i>Portada</i>' : ''}</button>`).join('')}
+      ${edit ? `<button type="button" class="ph ph-add" id="ph-add" title="Agregar fotos a esta ficha">${ICON.plus}<span>Foto</span></button>` : ''}
+    </div>` : ''}`;
+
+  // Imagen: primero la miniatura, luego una versión grande
+  const el = $('#ed-img');
+  el.dataset.id = cur.id;
+  loadThumb(el, 1600);
+  // Tocar la foto la abre en grande dentro de la app (sin ir a Drive)
+  const view = () => openViewer(photos, ed.p, el.src);
+  el.onclick = view;
+  $('#ed-zoom').onclick = view;
+  $$('.ph[data-p] img', box).forEach((t) => loadThumb(t, 200));
+  $$('.ph[data-p]', box).forEach((b) => (b.onclick = () => { ed.p = +b.dataset.p; renderMedia(); }));
+  $('#ed-prev').onclick = () => ed.go(-1, false);
+  $('#ed-next').onclick = () => ed.go(1, false);
+  if (!edit) return;
+  $('#ph-add').onclick = addPhotosToEntry;
+  if ($('#ph-cover')) $('#ph-cover').onclick = () => makeCover(ed.p);
+  if ($('#ph-del')) $('#ph-del').onclick = () => removePhoto(ed.p);
+}
+
+// Bloquea los botones de fotos mientras se guarda un cambio
+async function photoTask(fn) {
+  const box = $('#ed-media');
+  box?.classList.add('working');
+  $$('button', box).forEach((b) => (b.disabled = true));
+  try {
+    await fn();
+  } catch (e) {
+    toast(e.message, 'error', 7000);
+  } finally {
+    box?.classList.remove('working');
+    renderMedia();
+    renderFilters();
+    renderGrid();
+  }
+}
+
+async function addPhotosToEntry() {
+  const ed = S.editor;
+  const files = await getPhotos('Agregar fotos a esta ficha');
+  if (!files.length || S.editor !== ed) return;
+  await photoTask(async () => {
+    const img = ed.list[ed.i];
+    const up = await uploadMany(files);
+    if (!up.length) return;
+    const ids = [...photosOf(img).slice(1), ...up].map((x) => x.id);
+    try {
+      await patchRecord(img, { fotos_extra: ids.join(', ') });
+    } catch (e) {
+      S.images.push(...up); // quedan como fichas aparte
+      throw new Error(`Las fotos se subieron, pero no se pudieron agregar a la ficha: ${e.message}`);
+    }
+    ed.p = photosOf(img).length - up.length;
+    toast(up.length > 1 ? `${up.length} fotos agregadas` : 'Foto agregada', 'ok', 2000);
+  });
+}
+
+// La foto elegida pasa a ser la portada (la que se ve en el catálogo)
+async function makeCover(k) {
+  const ed = S.editor;
+  await photoTask(async () => {
+    const old = ed.list[ed.i];
+    const photos = photosOf(old);
+    const nw = photos[k];
+    if (!nw || nw === old) return;
+    const rest = photos.filter((x) => x !== nw).map((x) => x.id);
+    await patchRecord(nw, { fotos_extra: rest.join(', ') }, old.id);
+    replaceImg(old, nw);
+    ed.p = 0;
+    toast('Portada cambiada', 'ok', 1800);
+  });
+}
+
+// Quita una foto de la ficha y la manda a la papelera de Drive
+async function removePhoto(k) {
+  const ed = S.editor;
+  const old = ed.list[ed.i];
+  const photos = photosOf(old);
+  const target = photos[k];
+  if (!target) return;
+  if (photos.length === 1) return deleteImage(old);
+  const where = S.backend.kind === 'drive' ? '\n\nSe moverá a la papelera de Google Drive (se puede recuperar durante 30 días).' : '';
+  if (!confirm(`¿Quitar esta foto de la ficha?${where}`)) return;
+  await photoTask(async () => {
+    try {
+      await S.backend.remove(target);
+    } catch (e) {
+      const perm = e.status === 403 || e.status === 404;
+      throw new Error(perm ? 'Google no dio permiso para borrar esta foto. Cierra sesión en Ajustes y vuelve a entrar aceptando todos los permisos.' : `No se pudo quitar la foto: ${e.message}`);
+    }
+    S.files.delete(target.id);
+    const rest = photos.filter((x) => x !== target);
+    const main = rest[0];
+    await patchRecord(main, { fotos_extra: rest.slice(1).map((x) => x.id).join(', ') }, old.id);
+    if (main !== old) replaceImg(old, main);
+    ed.p = Math.min(k, rest.length - 1);
+    toast('Foto quitada', 'ok', 1800);
+  });
 }
 
 function collectEditor() {
@@ -1046,18 +1313,27 @@ function ask({ title, text, buttons, cancel }) {
 
 // ---------- Borrar imagen ----------
 async function deleteImage(img, confirmFirst = true) {
+  const photos = photosOf(img);
+  const n = photos.length;
   const where = S.backend.kind === 'drive'
-    ? 'Se moverá a la papelera de Google Drive; desde ahí puedes recuperarla durante 30 días.'
+    ? `Se ${n > 1 ? 'moverán' : 'moverá'} a la papelera de Google Drive; desde ahí puedes ${n > 1 ? 'recuperarlas' : 'recuperarla'} durante 30 días.`
     : 'Se quitará del demo.';
-  if (confirmFirst && !confirm(`¿Borrar la imagen "${img.name}"?\n\n${where}`)) return;
+  const what = n > 1 ? `la ficha "${recOf(img).leyenda || img.name}" y sus ${n} fotos` : `la imagen "${img.name}"`;
+  if (confirmFirst && !confirm(`¿Borrar ${what}?\n\n${where}`)) return;
   const btn = $('#ed-del');
   if (btn) btn.disabled = true;
   try {
-    await S.backend.remove(img);
+    // Primero las fotos adicionales y al final la portada
+    for (const ph of [...photos.slice(1), img]) {
+      await S.backend.remove(ph);
+      S.files.delete(ph.id);
+    }
   } catch (e) {
     if (btn) btn.disabled = false;
     const perm = e.status === 403 || e.status === 404;
     toast(perm ? 'Google no dio permiso para borrar esta imagen. Cierra sesión en Ajustes y vuelve a entrar aceptando todos los permisos.' : `No se pudo borrar: ${e.message}`, 'error', 8000);
+    renderMedia();
+    renderGrid();
     return;
   }
   // Quitarla de todas las listas (sin repetir si dos listas son la misma)
@@ -1074,6 +1350,7 @@ async function deleteImage(img, confirmFirst = true) {
       return;
     }
     S.editor.i = Math.min(S.editor.i, S.editor.list.length - 1);
+    S.editor.p = 0;
     renderEditor();
   }
   renderFilters();
@@ -1081,13 +1358,18 @@ async function deleteImage(img, confirmFirst = true) {
 }
 
 // ---------- Visor a pantalla completa ----------
-function openViewer(img, quickSrc) {
+// photos: fotos de la ficha (la primera es la portada); k: la que se abre
+function openViewer(photos, k = 0, quickSrc) {
   const dlg = $('#viewer');
+  const many = photos.length > 1;
   dlg.innerHTML = `
     <div class="viewer">
       <div class="v-stage" id="v-stage"><img id="v-img" alt="" draggable="false"></div>
+      ${many ? `<button type="button" class="icon-btn v-arrow prev" id="v-prev" title="Foto anterior">${ICON.left}</button>
+      <button type="button" class="icon-btn v-arrow next" id="v-next" title="Foto siguiente">${ICON.right}</button>` : ''}
       <div class="v-bar">
-        <span class="v-name">${esc(recOf(img).leyenda || img.name)}</span>
+        <span class="v-name">${esc(recOf(photos[0]).leyenda || photos[0].name)}</span>
+        ${many ? '<span class="v-count" id="v-count"></span>' : ''}
         <span class="v-hint" id="v-hint">Toca la foto para acercar</span>
         <button type="button" class="icon-btn" id="v-close" title="Cerrar">${ICON.x}</button>
       </div>
@@ -1095,10 +1377,17 @@ function openViewer(img, quickSrc) {
   const stage = $('#v-stage', dlg);
   const im = $('#v-img', dlg);
   const hint = $('#v-hint', dlg);
-  // Primero la versión que ya está cargada (aparece al instante), luego la de alta resolución
-  if (quickSrc) im.src = quickSrc;
-  im.dataset.id = img.id;
-  loadThumb(im, 3000);
+  const show = (n, quick) => {
+    k = (n + photos.length) % photos.length;
+    setZoom(false);
+    im.classList.remove('ready');
+    // Primero la versión que ya está cargada (aparece al instante), luego la de alta resolución
+    im.removeAttribute('src');
+    if (quick) im.src = quick;
+    im.dataset.id = photos[k].id;
+    loadThumb(im, 3000);
+    if (many) $('#v-count', dlg).textContent = `${k + 1} / ${photos.length}`;
+  };
 
   let zoomed = false;
   let drag = null; // arrastre con el mouse cuando está ampliada
@@ -1146,7 +1435,27 @@ function openViewer(img, quickSrc) {
     else dlg.close(); // toque en el fondo: cerrar
   });
   $('#v-close', dlg).onclick = () => dlg.close();
+  if (many) {
+    $('#v-prev', dlg).onclick = () => show(k - 1);
+    $('#v-next', dlg).onclick = () => show(k + 1);
+    dlg.onkeydown = (e) => {
+      if (e.key === 'ArrowLeft') show(k - 1);
+      else if (e.key === 'ArrowRight') show(k + 1);
+    };
+    // Deslizar a los lados cambia de foto (si no está ampliada)
+    let sx = null;
+    stage.addEventListener('touchstart', (e) => { sx = !zoomed && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+    stage.addEventListener('touchend', (e) => {
+      if (sx === null) return;
+      const dx = e.changedTouches[0].clientX - sx;
+      sx = null;
+      if (Math.abs(dx) > 60) show(dx < 0 ? k + 1 : k - 1);
+    });
+  } else {
+    dlg.onkeydown = null;
+  }
   dlg.onclose = () => { dlg.innerHTML = ''; };
+  show(k, quickSrc);
   dlg.showModal();
 }
 
@@ -1232,6 +1541,12 @@ function openSettings() {
        ${[['auto', 'Automático', ICON.auto], ['light', 'Claro', ICON.sun], ['dark', 'Oscuro', ICON.moon]]
          .map(([v, l, ic]) => `<button type="button" role="radio" data-theme="${v}">${ic}<span>${l}</span></button>`).join('')}
      </div>
+     <h4>Fotos nuevas</h4>
+     <div class="theme-pick" role="radiogroup" aria-label="Calidad de las fotos nuevas">
+       ${Object.entries(COMPRESS)
+         .map(([v, o]) => `<button type="button" role="radio" data-compress="${v}"><span>${o.label}</span></button>`).join('')}
+     </div>
+     <p class="muted small pick-hint" id="s-compress-hint"></p>
      <div class="stack">
        <button class="btn block" id="s-csv">${ICON.download}<span>Exportar catálogo a CSV</span></button>
        ${b.kind === 'drive'
@@ -1241,7 +1556,7 @@ function openSettings() {
             <button class="btn primary block" id="s-exit">Salir del demo y conectar Google Drive</button>`}
      </div>`,
     (dlg) => {
-      const picks = $$('.theme-pick button', dlg);
+      const picks = $$('[data-theme]', dlg);
       const marks = () => picks.forEach((x) => {
         const on = x.dataset.theme === window.CatalogoTheme.get();
         x.classList.toggle('on', on);
@@ -1249,6 +1564,17 @@ function openSettings() {
       });
       picks.forEach((x) => (x.onclick = () => { window.CatalogoTheme.set(x.dataset.theme); marks(); }));
       marks();
+      const cpicks = $$('[data-compress]', dlg);
+      const cmarks = () => {
+        cpicks.forEach((x) => {
+          const on = x.dataset.compress === S.compress;
+          x.classList.toggle('on', on);
+          x.setAttribute('aria-checked', String(on));
+        });
+        $('#s-compress-hint', dlg).textContent = COMPRESS[S.compress]?.hint || '';
+      };
+      cpicks.forEach((x) => (x.onclick = () => { S.compress = x.dataset.compress; saveUi(); cmarks(); }));
+      cmarks();
       $('#s-csv', dlg).onclick = exportCsv;
       if (b.kind === 'drive') {
         $('#s-folder', dlg).onclick = () => { dlg.close(); renderFolderPicker(); };
@@ -1269,7 +1595,7 @@ function openSettings() {
 function exportCsv() {
   const fields = allFields();
   const head = [...SYSTEM_COLS, ...fields.map((f) => f.key)];
-  const labels = ['ID imagen', 'Archivo', 'Enlace', 'Actualizado', ...fields.map((f) => f.label)];
+  const labels = ['ID imagen', 'Archivo', 'Enlace', 'Actualizado', 'Fotos adicionales', ...fields.map((f) => f.label)];
   const rows = S.images.map((img) => {
     const r = { ...recOf(img), id_imagen: img.id, archivo: img.name, enlace: S.backend.link(img) || '' };
     return head.map((h) => csvCell(r[h]));

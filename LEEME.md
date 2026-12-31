@@ -11,7 +11,16 @@ Funciona en **Windows, Linux y Android** (y también en Mac/iPhone).
   así que aunque cambies el nombre del archivo no se pierde la relación.
 - **Buscador** (sin importar acentos ni mayúsculas) y **filtros** por categoría, etiquetas, año, precio,
   estado (con información / sin capturar) y por tus campos de tipo lista o Sí/No.
-- Botón **Agregar**: sube fotos a la carpeta (en el celular puedes tomar la foto con la cámara) y abre su ficha.
+- Botón **Agregar**: **Tomar fotos** con la cámara dentro de la app o **Elegir archivos**. Sube las fotos a la carpeta y abre su ficha.
+  Las fotos tomadas con la cámara de la app van directo a Drive: **no se guardan en la galería** del teléfono.
+- **Varias fotos por ficha** (por ejemplo, frente y reverso). Al subir varias a la vez la app pregunta si son una sola
+  ficha o una ficha por foto. En **Editar** puedes agregar más fotos, quitar alguna o elegir cuál es la **portada**
+  (la que se ve en el catálogo). En el catálogo, las fichas con varias fotos muestran cuántas tienen.
+- **Compresión de fotos** antes de subirlas, en el propio dispositivo (Ajustes → *Fotos nuevas*):
+  - *Alta calidad* (predeterminada): hasta 2560 px por lado; una foto de celular de 4–8 MB queda en ~0.5–1 MB y se ve igual.
+  - *Ligera*: hasta 1600 px por lado (~300 KB).
+  - *Original*: sin cambios.
+  Las fotos con transparencia y los formatos que el navegador no puede leer se suben sin cambios.
 - **Exportar a CSV** desde Ajustes.
 - **Modo demo** para probar sin cuenta de Google.
 
@@ -106,12 +115,17 @@ nunca dependen de ella: viven en tu Google Drive.
    (atajo: `Ctrl+S`). Usa el filtro **Sin capturar** para ver las que faltan.
 4. **Campos** (ícono ☰): agrega campos propios (texto, número, fecha, lista de opciones, Sí/No).
    Cada campo es una columna nueva en la hoja.
-5. **Sincronizar** (ícono ↻): vuelve a leer la carpeta y la hoja (por ejemplo, si agregaste imágenes desde Drive).
-6. Buscar: `Ctrl+K`.
+5. **Cámara**: la primera vez el navegador pide permiso para usarla. Si lo negaste, actívalo en el candado de la
+   barra de direcciones (o en los permisos de la app instalada). Si la cámara de la app no abre, hay un botón para
+   usar la cámara del sistema.
+6. **Sincronizar** (ícono ↻): vuelve a leer la carpeta y la hoja (por ejemplo, si agregaste imágenes desde Drive).
+7. Buscar: `Ctrl+K`.
 
 ### La hoja de datos
-- Pestaña **Catalogo**: una fila por imagen. Columnas: `id_imagen`, `archivo`, `enlace`, `actualizado`
-  y luego un campo por columna.
+- Pestaña **Catalogo**: una fila por ficha. Columnas: `id_imagen` (la foto de portada), `archivo`, `enlace`,
+  `actualizado`, `fotos_extra` (IDs de Drive de las demás fotos de la ficha, separados por coma) y luego un campo por columna.
+  Las fotos adicionales están en la misma carpeta de Drive, pero la app no las muestra como fichas aparte.
+  (En hojas creadas antes, la columna `fotos_extra` se agrega sola al final la primera vez que se guarda.)
 - Pestaña **Campos**: la definición de tus campos personalizados.
 - Puedes abrirla y corregir datos a mano; pulsa **Sincronizar** en la app después.
   No cambies la columna `id_imagen` ni los encabezados de la fila 1.
@@ -128,6 +142,7 @@ manifest.webmanifest  Datos para instalar la app
 sw.js                 Service worker (instalación y apertura sin conexión de la interfaz)
 js/app.js             Interfaz: catálogo, filtros, ficha, campos, ajustes
 js/drive.js           Inicio de sesión con Google, Drive y Sheets
+js/camera.js          Cámara dentro de la app (las fotos no pasan por la galería)
 js/demo.js            Modo demo (datos de ejemplo en el navegador)
 js/fields.js          Definición de campos
 js/util.js            Utilidades

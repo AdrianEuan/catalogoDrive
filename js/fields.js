@@ -1,7 +1,9 @@
 // Definición de campos del catálogo
 
-// Columnas que la app llena sola (van primero en la hoja de cálculo)
-export const SYSTEM_COLS = ['id_imagen', 'archivo', 'enlace', 'actualizado'];
+// Columnas que la app llena sola (van primero en la hoja de cálculo).
+// fotos_extra: IDs de Drive de las demás fotos de la ficha, separados por coma
+// (la foto de id_imagen es la portada).
+export const SYSTEM_COLS = ['id_imagen', 'archivo', 'enlace', 'actualizado', 'fotos_extra'];
 
 // Campos base: siempre existen y no se pueden borrar. Este es el orden del formulario.
 // (La clave del título sigue siendo 'leyenda' para no perder lo ya capturado en la hoja.)

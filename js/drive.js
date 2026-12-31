@@ -339,17 +339,19 @@ export class DriveBackend {
     });
   }
 
-  async saveRecord(rec, fieldKeys) {
+  // prevId: id con el que estaba guardada la ficha si cambió de portada (la fila es la misma)
+  async saveRecord(rec, fieldKeys, prevId) {
     const id = await this.ensureSheet();
     await this.ensureHeaders(fieldKeys);
     const row = this.headers.map((h) => (rec[h] === undefined || rec[h] === null ? '' : rec[h]));
+    const key = prevId || rec.id_imagen;
 
     // Si la fila cambió de lugar (alguien editó la hoja a mano), la buscamos de nuevo
     if (rec._row) {
       const check = await this.api(`${SHEETS}/${id}/values/${encodeURIComponent(`Catalogo!A${rec._row}`)}`);
-      if (String(check.values?.[0]?.[0] ?? '') !== rec.id_imagen) {
+      if (String(check.values?.[0]?.[0] ?? '') !== key) {
         const { records } = await this.loadCatalog();
-        rec._row = records.get(rec.id_imagen)?._row;
+        rec._row = records.get(key)?._row;
       }
     }
 
