@@ -14,6 +14,8 @@ export const SHEET_NAME = 'Catálogo - datos (no borrar)';
 export const SCOPES = 'https://www.googleapis.com/auth/drive';
 
 const TOKEN_KEY = 'catalogo.token';
+const HINT_KEY = 'catalogo.cuenta'; // correo de la cuenta, para no tener que elegirla al reconectar
+
 
 function loadScript(src) {
   return new Promise((resolve, reject) => {
@@ -36,6 +38,22 @@ export class GoogleAuth {
       this.token = t.token;
       this.exp = t.exp;
     }
+    this.hint = load(HINT_KEY, '') || '';
+    // prompter(): la app pregunta al usuario si reconecta (un toque abre Google). Devuelve true/false.
+    this.prompter = null;
+    this.pending = null;
+    this.declinedAt = 0;
+  }
+
+  // Carga el script de Google de antemano para que "Reconectar" abra la ventana al instante
+  preload() {
+    return loadScript('https://accounts.google.com/gsi/client').catch(() => {});
+  }
+
+  setHint(email) {
+    if (!email || email === this.hint) return;
+    this.hint = email;
+    save(HINT_KEY, email);
   }
 
   valid() {
@@ -48,6 +66,7 @@ export class GoogleAuth {
       const client = google.accounts.oauth2.initTokenClient({
         client_id: this.clientId,
         scope: SCOPES,
+        ...(this.hint ? { login_hint: this.hint } : {}),
         callback: (r) => {
           if (r.error) return reject(new Error(r.error_description || r.error));
           if (!google.accounts.oauth2.hasGrantedAllScopes(r, ...SCOPES.split(' '))) {
@@ -65,9 +84,18 @@ export class GoogleAuth {
     });
   }
 
+  // Google da permisos que duran 1 hora. Si ya venció, se le pregunta al usuario (un toque)
+  // en vez de abrir la ventana de Google sola, que el celular bloquearía.
   async getToken() {
     if (this.valid()) return this.token;
-    return this.request('');
+    if (!this.prompter) return this.request('');
+    if (Date.now() - this.declinedAt < 15_000) throw new Error('No hay conexión con Google. Vuelve a intentarlo y toca Reconectar.');
+    this.pending ||= this.prompter().finally(() => (this.pending = null));
+    if (!(await this.pending) || !this.valid()) {
+      this.declinedAt = Date.now();
+      throw new Error('No hay conexión con Google. Vuelve a intentarlo y toca Reconectar.');
+    }
+    return this.token;
   }
 
   clear() {
@@ -81,6 +109,8 @@ export class GoogleAuth {
       if (this.token && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(this.token, () => {});
     } catch {}
     this.clear();
+    this.hint = '';
+    save(HINT_KEY, null);
   }
 }
 
@@ -153,6 +183,15 @@ export class DriveBackend {
       pageToken = r.nextPageToken;
     } while (pageToken);
     return out;
+  }
+
+  // Guarda el correo de la cuenta (una vez) para reconectar sin tener que elegirla
+  async rememberUser() {
+    if (this.auth.hint) return;
+    try {
+      const r = await this.api(`${DRIVE}/about?fields=user(emailAddress)`);
+      this.auth.setHint(r.user?.emailAddress);
+    } catch {}
   }
 
   // ---------- Carpetas ----------

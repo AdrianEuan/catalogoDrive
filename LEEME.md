@@ -56,6 +56,10 @@ Funciona en **Windows, Linux y Android** (y también en Mac/iPhone).
   En la práctica la app solo toca la carpeta elegida y su hoja de datos. Lo que se borra queda 30 días en la
   papelera de Drive y se puede recuperar; su fila en la hoja se conserva, así que al recuperarla vuelve con su información.
 - Si la app se actualizó y pide iniciar sesión otra vez, es porque cambió este permiso: acepta de nuevo.
+- **¿Por qué pide reconectar?** Como la app no tiene servidor propio, Google le da permisos que duran **1 hora**.
+  Al abrirla después de ese tiempo aparece **Conectar con Google** (un toque; ya no pide elegir la cuenta).
+  Si el permiso vence con la app abierta, sale el aviso **Reconectar con Google**: al tocarlo, lo que estabas
+  haciendo (guardar, subir fotos…) continúa sin perderse.
 
 ---
 

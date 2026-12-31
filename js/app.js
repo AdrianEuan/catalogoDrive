@@ -203,14 +203,21 @@ function renderConnect() {
     <h1>Catálogo de imágenes</h1>
     <p class="lead">Carpeta: <b>${esc(settings.folderName || '')}</b></p>
     <button class="btn primary block" id="go">Conectar con Google</button>
+    <p class="muted small">Por seguridad, Google pide reconectar después de una hora sin usar la app. Tus fotos y datos siguen en tu Drive.</p>
     <button class="btn ghost block" id="reset">Cambiar configuración</button>
   `);
+  S.auth.preload();
   $('#go').onclick = async () => {
+    const btn = $('#go');
+    btn.disabled = true;
+    btn.textContent = 'Abriendo Google…';
     try {
       await S.auth.request('');
       openDrive();
     } catch (e) {
       toast(e.message, 'error', 6000);
+      btn.disabled = false;
+      btn.textContent = 'Conectar con Google';
     }
   };
   $('#reset').onclick = resetSetup;
@@ -283,8 +290,48 @@ function openDemo() {
 
 function openDrive() {
   if (!S.auth) S.auth = new GoogleAuth(configClientId());
+  S.auth.prompter = askReconnect;
+  S.auth.preload();
   S.backend = new DriveBackend(S.auth, settings, persistSettings);
-  loadAndRender('Cargando imágenes y datos de Drive…');
+  loadAndRender('Cargando imágenes y datos de Drive…').then(() => S.backend.rememberUser?.());
+}
+
+// La conexión con Google venció mientras la app estaba abierta: un toque para reconectar.
+// Lo que se estaba haciendo (guardar, subir fotos…) sigue solo al reconectar.
+function askReconnect() {
+  return new Promise((resolve) => {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ask-dlg';
+    dlg.innerHTML = `<div class="ask" role="alertdialog" aria-labelledby="rc-t">
+      <h3 id="rc-t">Reconectar con Google</h3>
+      <p id="rc-x">Por seguridad, Google pide reconectar cada hora. Lo que estabas haciendo no se pierde: continúa al reconectar.</p>
+      <div class="ask-btns">
+        <button type="button" class="btn block primary" id="rc-go">Reconectar</button>
+        <button type="button" class="btn block" id="rc-no">Ahora no</button>
+      </div>
+    </div>`;
+    let ok = false;
+    const go = $('#rc-go', dlg);
+    go.onclick = async () => {
+      go.disabled = true;
+      go.textContent = 'Abriendo Google…';
+      try {
+        await S.auth.request('');
+        ok = true;
+        dlg.close();
+        toast('Conectado de nuevo', 'ok', 1800);
+      } catch (e) {
+        $('#rc-x', dlg).textContent = e.message;
+        go.disabled = false;
+        go.textContent = 'Reintentar';
+      }
+    };
+    $('#rc-no', dlg).onclick = () => dlg.close();
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(ok); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    go.focus();
+  });
 }
 
 async function loadAll() {
