@@ -605,7 +605,7 @@ dialog::backdrop { background: rgb(20 16 12 / 0.6); }
   .top-actions .btn { padding: 0.45rem; }
   .content { padding: 14px 16px 36px; }
   .resultbar { gap: 0.5rem; }
-  .resultbar #count { font-size: 0.95rem; white-space: nowrap; }
+  .resultbar #count { font-size: 0.95rem; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .sort > span { display: none; }
   .sort select { max-width: 34vw; font-size: 0.85rem; }
   #btn-filters { padding: 0.4rem 0.6rem; }
@@ -635,6 +635,13 @@ dialog::backdrop { background: rgb(20 16 12 / 0.6); }
   .d-specs dd { font-size: 1rem; }
   .ed-head, .ed-foot { padding-left: 16px; padding-right: 16px; }
   .ed-foot .btn.ghost span { display: none; }
+  /* Que nada haga la ficha más ancha que la pantalla */
+  .editor { grid-template-columns: minmax(0, 1fr); }
+  .ed-side { min-width: 0; }
+  .ed-foot { gap: 0.4rem; }
+  .ed-foot > .row { flex: 1; min-width: 0; justify-content: flex-end; gap: 0.4rem; }
+  .is-edit .ed-foot .btn { padding: 0.5rem 0.7rem; min-width: 0; }
+  .is-edit .ed-foot > .row .btn.primary { flex: 1 1 auto; white-space: normal; line-height: 1.2; text-align: center; }
   .ed-strip { padding: 6px 8px; gap: 5px; }
   .ph { width: 48px; height: 48px; }
   .ed-ph-actions { top: 8px; left: 8px; }
