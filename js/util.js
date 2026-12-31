@@ -115,18 +115,34 @@ export function fmtBytes(n) {
   return `${(n / 1024 / 1024).toFixed(1).replace('.0', '')} MB`;
 }
 
-// Aviso que se queda en pantalla mientras dura una tarea (por ejemplo, subir fotos)
-export function busyToast(msg) {
-  const box = document.getElementById('toasts');
-  const el = document.createElement('div');
-  el.className = 'toast busy';
-  el.textContent = msg;
-  box?.appendChild(el);
+// Ventana al frente mientras dura una tarea larga (subir fotos): se ve aunque haya una ficha abierta
+// y evita tocar otra cosa mientras tanto. set(texto, avance 0–1)
+export function busyOverlay(title, msg = '') {
+  const dlg = document.createElement('dialog');
+  dlg.className = 'busy-dlg';
+  dlg.innerHTML = `<div class="busy" role="status" aria-live="polite">
+    <div class="spinner"></div>
+    <b class="busy-t"></b>
+    <p class="busy-m"></p>
+    <div class="busy-bar"><i></i></div>
+  </div>`;
+  dlg.querySelector('.busy-t').textContent = title;
+  dlg.addEventListener('cancel', (e) => e.preventDefault()); // no se cierra con Esc / atrás
+  document.body.appendChild(dlg);
+  dlg.showModal();
+  const m = dlg.querySelector('.busy-m');
+  const bar = dlg.querySelector('.busy-bar i');
+  const set = (text, frac) => {
+    m.textContent = text ? text[0].toUpperCase() + text.slice(1) : '';
+    if (frac != null) bar.style.width = `${Math.round(Math.min(1, Math.max(0, frac)) * 100)}%`;
+  };
+  set(msg, 0);
   return {
-    set: (m) => (el.textContent = m),
+    set,
+    title: (t) => (dlg.querySelector('.busy-t').textContent = t),
     done: () => {
-      el.classList.add('out');
-      setTimeout(() => el.remove(), 400);
+      dlg.close();
+      dlg.remove();
     },
   };
 }

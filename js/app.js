@@ -1,4 +1,4 @@
-import { $, $$, busyToast, COMPRESS, compressImage, csvCell, debounce, download, esc, fmtBytes, fmtMoney, load, norm, nowStamp, num, parseTags, save, slug, toast } from './util.js';
+import { $, $$, busyOverlay, COMPRESS, compressImage, csvCell, debounce, download, esc, fmtBytes, fmtMoney, load, norm, nowStamp, num, parseTags, save, slug, toast } from './util.js';
 import { BASE_FIELDS, FIELD_TYPES, RESERVED_KEYS, SYSTEM_COLS } from './fields.js';
 import { DemoBackend } from './demo.js';
 import { DriveBackend, GoogleAuth, SHEET_NAME } from './drive.js';
@@ -748,15 +748,17 @@ async function uploadMany(files) {
   const out = [];
   let before = 0;
   let after = 0;
-  const busy = busyToast('Preparando fotos…');
+  const n = files.length;
+  const busy = busyOverlay(n > 1 ? `Subiendo ${n} fotos…` : 'Subiendo foto…', 'Preparando…');
   try {
     for (const [i, file] of files.entries()) {
-      const tag = files.length > 1 ? ` ${i + 1} de ${files.length}` : '';
+      const tag = n > 1 ? `Foto ${i + 1} de ${n}: ` : '';
       try {
-        busy.set(`Comprimiendo foto${tag}…`);
+        busy.set(`${tag}comprimiendo…`, i / n);
         const small = await compressImage(file, S.compress);
-        busy.set(`Subiendo foto${tag} (${fmtBytes(small.size)})…`);
+        busy.set(`${tag}subiendo (${fmtBytes(small.size)})…`, (i + 0.35) / n);
         const up = await S.backend.upload(small);
+        busy.set(`${tag}lista`, (i + 1) / n);
         before += file.size;
         after += small.size;
         S.files.set(up.id, up);
@@ -1050,6 +1052,7 @@ function renderEditor() {
     S.editor.i += delta;
     S.editor.p = 0;
     S.editor.dirty = false;
+    S.editor.enter = delta > 0 ? 'from-right' : 'from-left';
     renderEditor();
   };
   // Cambiar entre ver el detalle y editarlo
@@ -1061,6 +1064,12 @@ function renderEditor() {
     renderEditor();
   };
   S.editor.go = go;
+  bindSwipe(form);
+  // Entrada animada al cambiar de ficha
+  if (S.editor.enter) {
+    form.classList.add(`enter-${S.editor.enter}`);
+    S.editor.enter = null;
+  }
   $('#ed-close').onclick = closeEditor;
   form.onsubmit = (e) => e.preventDefault();
   dlg.onkeydown = null;
@@ -1091,6 +1100,91 @@ function renderEditor() {
   if (!matchMedia('(pointer: coarse)').matches) {
     setTimeout(() => $('.ed-fields input, .ed-fields textarea')?.focus({ preventScroll: true }), 50);
   }
+}
+
+// Deslizar el dedo a los lados, como en una galería:
+//  - sobre la foto, si la ficha tiene varias fotos, cambia de foto (y al llegar a la última, de ficha);
+//  - en cualquier otra parte de la ficha (al verla, no al editarla), cambia de ficha.
+function bindSwipe(form) {
+  let st = null;
+  const moving = () => st.target;
+  const reset = (el) => {
+    el.style.transition = 'transform 0.2s ease';
+    el.style.transform = '';
+    setTimeout(() => (el.style.transition = ''), 220);
+  };
+  form.addEventListener('touchstart', (e) => {
+    st = null;
+    const ed = S.editor;
+    if (!ed || e.touches.length !== 1) return;
+    const t = e.target;
+    if (t.closest('input, textarea, select, .ed-strip, .ed-foot, .ed-ph-actions')) return;
+    const onPhoto = !!t.closest('.ed-stage');
+    if (ed.edit && !onPhoto) return; // al editar solo se desliza la foto
+    st = { x: e.touches[0].clientX, y: e.touches[0].clientY, t0: Date.now(), dx: 0, lock: null, onPhoto, target: null };
+  }, { passive: true });
+
+  form.addEventListener('touchmove', (e) => {
+    if (!st) return;
+    const dx = e.touches[0].clientX - st.x;
+    const dy = e.touches[0].clientY - st.y;
+    if (!st.lock) {
+      if (Math.abs(dx) + Math.abs(dy) < 10) return;
+      st.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? 'h' : 'v';
+      if (st.lock === 'v') return;
+      const ed = S.editor;
+      const photos = photosOf(ed.list[ed.i]).length;
+      st.photo = st.onPhoto && photos > 1;
+      // Si no se puede cambiar de ficha (al editar) y la ficha tiene una sola foto, no hay a dónde deslizar
+      if (ed.edit && !st.photo) { st = null; return; }
+      st.target = st.photo ? $('#ed-img') : form;
+    }
+    if (st.lock !== 'h') return;
+    st.dx = dx;
+    const ed = S.editor;
+    const dir = dx < 0 ? 1 : -1;
+    const can = canStep(ed, dir, st.photo);
+    moving().style.transform = `translateX(${can ? dx : dx * 0.25}px)`;
+  }, { passive: true });
+
+  const end = () => {
+    if (!st || st.lock !== 'h') { st = null; return; }
+    const { dx, t0, photo } = st;
+    const el = moving();
+    st = null;
+    const fast = Math.abs(dx) > 30 && Date.now() - t0 < 250;
+    const dir = dx < 0 ? 1 : -1;
+    if (!(Math.abs(dx) > 70 || fast) || !canStep(S.editor, dir, photo)) return reset(el);
+    stepSwipe(dir, photo, el);
+  };
+  form.addEventListener('touchend', end);
+  form.addEventListener('touchcancel', () => { if (st?.target) reset(st.target); st = null; });
+}
+
+// ¿Hay a dónde ir? (otra foto de la ficha, u otra ficha si se está viendo)
+function canStep(ed, dir, photo) {
+  const n = photosOf(ed.list[ed.i]).length;
+  if (photo && ed.p + dir >= 0 && ed.p + dir < n) return true;
+  if (ed.edit) return false;
+  return ed.i + dir >= 0 && ed.i + dir < ed.list.length;
+}
+
+function stepSwipe(dir, photo, el) {
+  const ed = S.editor;
+  const n = photosOf(ed.list[ed.i]).length;
+  const w = el.getBoundingClientRect().width || innerWidth;
+  el.style.transition = 'transform 0.16s ease-in';
+  el.style.transform = `translateX(${-dir * w}px)`;
+  setTimeout(() => {
+    if (S.editor !== ed) return;
+    if (photo && ed.p + dir >= 0 && ed.p + dir < n) {
+      ed.p += dir;
+      renderMedia();
+      $('#ed-img')?.classList.add(dir > 0 ? 'enter-from-right' : 'enter-from-left');
+    } else {
+      ed.go(dir, false);
+    }
+  }, 150);
 }
 
 // Foto grande de la ficha, tira de miniaturas y (al editar) botones para manejar las fotos.
