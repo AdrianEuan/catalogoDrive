@@ -34,13 +34,15 @@ jobs:
           if [ -z "$CLIENT_ID" ]; then
             echo "::warning::La variable CATALOGO_CLIENT_ID está vacía: la app pedirá el Client ID al iniciar."
           fi
-          node -e "require('fs').writeFileSync('config.js', 'window.CATALOGO_CONFIG = ' + JSON.stringify({ clientId: (process.env.CLIENT_ID || '').trim() }) + ';\n')"
+          node -e "const c = 'window.CATALOGO_CONFIG = ' + JSON.stringify({ clientId: (process.env.CLIENT_ID || '').trim() }) + ';\n'; const fs = require('fs'); for (const f of ['config.js', 'pruebas/config.js']) if (fs.existsSync(require('path').dirname(f))) fs.writeFileSync(f, c)"
           cat config.js
 
       - name: Preparar archivos
         run: |
           mkdir -p _site
           cp -r index.html styles.css config.js sw.js manifest.webmanifest js icons fonts _site/
+          # Versión de pruebas: adrianeuan.github.io/catalogoDrive/pruebas/
+          if [ -d pruebas ]; then cp -r pruebas _site/; fi
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
